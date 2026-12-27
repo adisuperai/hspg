@@ -25,6 +25,7 @@ class RoomTest extends ArenaTest {
     private record Reply(int status, JsonNode body) {
     }
 
+    /** With "trinkets", which pages from before it was removed still send; it is ignored. */
     private static Map<String, Object> settings(List<String> tribes, boolean autoStart) {
         return Map.of("tribes", tribes, "heroChoices", 3, "trinkets", true, "turnSeconds", 30, "autoStart", autoStart);
     }
@@ -50,7 +51,7 @@ class RoomTest extends ArenaTest {
 
             String game = ENGINE.gameIds().stream().filter(g -> !before.contains(g)).findFirst().orElseThrow();
             assertThat(JSON.readTree(ENGINE.configOf(game))).isEqualTo(JSON.readTree(
-                    "{\"lobby_types\":[\"MURLOC\",\"DEMON\"],\"lobby_races\":2,\"hero_choices\":3,\"lesser_trinket_turn\":6,\"greater_trinket_turn\":9}"));
+                    "{\"lobby_types\":[\"MURLOC\",\"DEMON\"],\"lobby_races\":2,\"hero_choices\":3}"));
 
             JsonNode r = room("pick");
             assertThat(names(r.get("waiting"))).containsExactly("t14");
@@ -95,6 +96,38 @@ class RoomTest extends ArenaTest {
             a.next("queued");
             b.next("queued");
             assertThat(a.quietFor(400)).as("two games were asked for").isTrue();
+        }
+    }
+
+    @Test
+    void aMixedRoomGivesEachBotOneSeat() throws Exception {
+        Map<String, Object> mixed = Map.of("tribes", List.of(), "heroChoices", 2, "turnSeconds", 30,
+                "mixed", true, "autoStart", false);
+        String token = make("mix", mixed);
+        try (BotClient a = enter("t13", "mix"); BotClient b = enter("t14", "mix"); BotClient c = enter("t15", "mix")) {
+            assertThat(start("mix", token, 2, "t13", "t14", "t15").status()).isEqualTo(200);
+            for (BotClient bot : List.of(a, b, c)) {
+                JsonNode started = bot.next("game_start");
+                assertThat(started.get("your_seats")).hasSize(1);
+                assertThat(started.get("turn_seconds").asInt()).isEqualTo(30);
+                assertThat(names(started.get("seats")).stream().filter("(built-in)"::equals)).hasSize(5);
+            }
+            assertThat(room("mix").get("live").get("mixed").asBoolean()).isTrue();
+            assertThat(room("mix").get("series").get("remaining").asInt()).isEqualTo(1);
+            // the other way to play: the series for three bots makes no sense any more
+            assertThat(call("PUT", "/api/rooms/mix/settings", token, settings(List.of(), false)).status()).isEqualTo(200);
+            assertThat(room("mix").get("series").isNull()).isTrue();
+            finish(a, b, c);
+            for (BotClient bot : List.of(a, b, c)) {
+                bot.send("ready", "room", "mix");
+                bot.next("queued");
+            }
+            Reply no = null;
+            for (int i = 0; i < 50 && (no == null || no.body().get("error").asText().equals("room_busy")); i++) {
+                Thread.sleep(50);
+                no = start("mix", token, 1, "t13", "t14", "t15");
+            }
+            assertThat(no.body().get("error").asText()).as("two at most when they play each other").isEqualTo("too_many_bots");
         }
     }
 
@@ -146,8 +179,8 @@ class RoomTest extends ArenaTest {
     @Test
     void settingsTheSimulatorCannotPlayAreRefused() throws Exception {
         for (Object bad : List.of(settings(List.of("CAT"), false), settings(List.of("DEMON", "DEMON"), false),
-                Map.of("tribes", List.of(), "heroChoices", 9, "trinkets", false, "turnSeconds", 60, "autoStart", false),
-                Map.of("tribes", List.of(), "heroChoices", 2, "trinkets", false, "turnSeconds", 1, "autoStart", false))) {
+                Map.of("tribes", List.of(), "heroChoices", 9, "turnSeconds", 60, "autoStart", false),
+                Map.of("tribes", List.of(), "heroChoices", 2, "turnSeconds", 1, "autoStart", false))) {
             assertThat(call("POST", "/api/rooms", null, Map.of("name", "bad", "settings", bad)).body().get("error").asText())
                     .isEqualTo("bad_settings");
         }

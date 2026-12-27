@@ -54,7 +54,8 @@ public class Lobby {
     public record Series(List<String> bots, int remaining) {
     }
 
-    public record TableView(String id, String mode, String room, List<String> bots, int turn, long startedAt) {
+    public record TableView(String id, String mode, String room, boolean mixed, List<String> bots, int turn,
+            long startedAt) {
     }
 
     public record RoomView(String name, RoomSettings settings, List<String> waiting, TableView live, Series series) {
@@ -212,7 +213,8 @@ public class Lobby {
     }
 
     /**
-     * Seats these waiting bots: two get four seats each, one gets four against built-in bots.
+     * Seats these waiting bots, four seats each or one each as the room is set. Built-in bots take
+     * the seats that are left.
      * Returns null when the game started, otherwise why not.
      */
     public synchronized String startRoom(String room, List<String> bots, int games) {
@@ -222,6 +224,9 @@ public class Lobby {
         }
         if (liveIn(room) != null) {
             return "room_busy";
+        }
+        if (bots.size() > settings.mostBots()) {
+            return "too_many_bots";
         }
         if (!present(room).containsAll(bots)) {
             return "bot_not_here";
@@ -233,7 +238,7 @@ public class Lobby {
             series.remove(room);
         }
         List<String> seats = new ArrayList<>();
-        bots.forEach(b -> seats.addAll(Collections.nCopies(Table.SEATS / 2, b)));
+        bots.forEach(b -> seats.addAll(Collections.nCopies(Table.SEATS / settings.mostBots(), b)));
         start("room", seats, new Table.Rules(room, settings, settings.turnSeconds()));
         rooms.touch(room);
         return null;

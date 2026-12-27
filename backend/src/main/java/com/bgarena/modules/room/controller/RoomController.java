@@ -39,7 +39,7 @@ public class RoomController {
     public record NewRoom(String name, RoomSettings settings) {
     }
 
-    /** One bot plays the built-in ones, two play each other. */
+    /** Who plays; built-in bots take the seats that are left. How many may play depends on the settings. */
     public record Start(List<String> bots, int games) {
     }
 
@@ -92,7 +92,11 @@ public class RoomController {
     public ResponseEntity<?> change(@PathVariable("name") String name,
             @RequestHeader(name = TOKEN, required = false) String token, @RequestBody RoomSettings settings) {
         return asOwner(name, token, () -> {
+            boolean other = rooms.settings(name).filter(s -> !s.mixed().equals(settings.mixed())).isPresent();
             rooms.change(name, settings);
+            if (other) {
+                lobby.stopSeries(name); // it was meant for the other way to play
+            }
             lobby.settingsChanged(name);
             return ok();
         });
@@ -102,7 +106,7 @@ public class RoomController {
     public ResponseEntity<?> start(@PathVariable("name") String name,
             @RequestHeader(name = TOKEN, required = false) String token, @RequestBody Start s) {
         return asOwner(name, token, () -> {
-            if (s.bots() == null || s.bots().isEmpty() || s.bots().size() > 2 || s.bots().contains(null)
+            if (s.bots() == null || s.bots().isEmpty() || s.bots().size() > 8 || s.bots().contains(null)
                     || s.bots().stream().distinct().count() != s.bots().size() || s.games() < 1
                     || s.games() > MOST_GAMES) {
                 return refuse(HttpStatus.BAD_REQUEST, "bad_start");

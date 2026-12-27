@@ -121,8 +121,9 @@ public class Table implements Runnable {
     public String room() { return rules.room(); }
 
     public Lobby.TableView view() {
-        return new Lobby.TableView(tableId, mode, rules.room(), List.copyOf(seatsByBot().keySet()), turn,
-                startedAt.toEpochMilli());
+        return new Lobby.TableView(tableId, mode, rules.room(),
+                rules.settings() == null ? "mixed".equals(mode) : rules.settings().mixed(),
+                List.copyOf(seatsByBot().keySet()), turn, startedAt.toEpochMilli());
     }
 
     public void offer(Event e) { events.add(e); }

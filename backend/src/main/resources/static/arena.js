@@ -35,7 +35,7 @@ const get = path => api('GET', path);
 const ERR = {closed:'註冊沒有開放，請向主辦者要金鑰。', bad_invite:'邀請碼不對。', bad_name:'名稱要 2 到 20 個字，只能用英文字母、數字、底線和連字號。',
   weak_password:'密碼至少 8 個字。', name_taken:'這個名稱已經有人用了。', bad_login:'名稱或密碼不對。', too_many:'嘗試太多次，請一分鐘後再試。', not_logged_in:'登入已過期，請重新登入。',
   bad_room_name:'房號要 2 到 20 個字，只能用英文字母、數字、底線和連字號。', room_taken:'這個房號已經有人用了，換一個。', too_many_rooms:'房間滿了，晚點再試。',
-  bad_settings:'這組設定不能用。', not_owner:'只有房主能操作。', room_busy:'這個房間正在打，打完才能開下一場。', bot_not_here:'選的 bot 已經離開房間了。', no_such_room:'這個房間不存在，可能已經關閉。'};
+  bad_settings:'這組設定不能用。', not_owner:'只有房主能操作。', too_many_bots:'對打最多選兩個 bot。', room_busy:'這個房間正在打，打完才能開下一場。', bot_not_here:'選的 bot 已經離開房間了。', no_such_room:'這個房間不存在，可能已經關閉。'};
 
 // The line a player pastes. Windows PowerShell has no &&, and its `curl` is another command than curl.exe.
 const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play';
@@ -55,6 +55,14 @@ function sides(g) {
   for (const s of g.seats) if (s.bot) by.set(s.bot, [...(by.get(s.bot) || []), s.placement]);
   return [...by].map(([bot, places]) => ({bot, avg: average(places), seats: places.length})).sort((a, b) => a.avg - b.avg);
 }
+
+// Eight seats around a table, coloured by who sits there.
+function seatsPic(colors) {
+  const at = [[26, 8], [52, 5], [78, 8], [97, 30], [78, 52], [52, 55], [26, 52], [7, 30]];
+  return `<svg viewBox="0 0 104 60" aria-hidden="true"><rect x="16" y="14" width="72" height="32" rx="16" fill="#2c5747" stroke="#5b3f28" stroke-width="4"/>${at.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${colors[i]}"/>`).join('')}</svg>`;
+}
+const G = '#dca94b', W = '#f0e8dc', X = '#5d5449';
+const DUEL_SEATS = [G, W, G, W, G, W, G, W], MIXED_SEATS = [G, W, X, '#8fb7a4', X, X, '#c9785f', X];
 
 // The header: the name on the left always leads home.
 const top_ = document.querySelector('.top');

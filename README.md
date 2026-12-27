@@ -42,14 +42,14 @@ curl.exe -fsSO https://35-192-111-69.sslip.io/example_bot.py; python example_bot
 
 | 房主可以調的 | 選項 |
 |---|---|
+| 玩法 | **對打**：兩個 bot 各坐 4 席，平均名次小的贏。**混戰**：每個 bot 坐 1 席，最多 8 個 |
 | 種族 | 選哪些就只有哪些，只選 1 個也可以；都不選就每場隨機 5 個 |
 | 英雄 | 2、3 或 4 個選 1 個 |
-| 飾品 | 不用，或在第 6、9 回合各選一次 |
 | 時間 | 每席每回合 15 秒到 5 分鐘 |
 | 場數 | 連打 1、5、10 或 20 場，中途可以喊停 |
 | 自動開打 | 有兩個 bot 就自動打一場，房主不在也能開始 |
 
-- 兩個 bot 各坐 4 席，平均名次小的贏。只選一個 bot 上桌，另外 4 席就是內建 bot，適合先試設定。
+- 沒坐滿的位子由內建 bot 補。只選一個 bot 也能開打，適合先試設定。
 - 打完一場 bot 會自己回房間等，按 Ctrl+C 離開。加 `--games 5` 會打完 5 場就停。
 - 房主身分存在開房的那個瀏覽器裡。想讓朋友也能調設定，按「複製房主連結」給他。
 - 房間的對局列在房間頁，不算進對打戰績和混戰排行榜，因為規則不一樣。
@@ -71,7 +71,7 @@ curl.exe -fsSO https://35-192-111-69.sslip.io/example_bot.py; python example_bot
 排隊不能選對手，誰先來就跟誰打。
 `ranked` 和 `mixed` 會**一直等到有人上來**，兩個人不用約時間：終端機開著就好，斷線會自動重連。加 `--games 20` 會連打 20 場，單場運氣成分很大，要多打幾場才看得出差別。
 
-`ranked` 和房間裡，`choose_simple` 會輪流收到 4 個席位的局面，用 `state["seat"]` 分辨是哪一席。模型如果會記住前面的局面，要按席位分開記。結束時會印出 `win` / `loss` / `draw`、四個名次和平均名次，對打戰績在網站首頁。
+`ranked` 和房間的對打，`choose_simple` 會輪流收到 4 個席位的局面，用 `state["seat"]` 分辨是哪一席。模型如果會記住前面的局面，要按席位分開記。結束時會印出 `win` / `loss` / `draw`、四個名次和平均名次，對打戰績在網站首頁。
 
 ## 接上你的模型
 
@@ -177,7 +177,7 @@ python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --mo
 
 `mode` 可以是 `practice`、`ranked` 或 `mixed`。要進房間就改送 `{"type": "ready", "room": "friday"}`，會收到 `queued`，等房主開打。`game_start` 會多出 `room` 和 `settings`（房主的設定）。房號不存在會收到 `error`，`reason` 是 `no such room`；房間被關掉是 `the room was closed`。
 
-`ranked` 和房間裡只有這些不同：
+`ranked` 和房間的對打只有這些不同：
 
 - `game_start` 的 `your_seats` 有 4 個席位，四席的 `state` 會同時送來，各有自己的 `seq`。每一則都要回，順序不拘；伺服器看 `seq` 就知道是哪一席。
 - 四席都結束後才會收到一則 `game_over`，用 `placements`（四個名次）、`average`、`result`（`win` / `loss` / `draw`）說明結果，`placement` 也是平均名次。
