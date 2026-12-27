@@ -14,6 +14,8 @@ import com.bgarena.modules.record.model.GameRecord;
 public interface GameRecordRepository extends JpaRepository<GameRecord, Long> {
     List<GameRecord> findAllByOrderByIdDesc(Pageable page);
 
+    List<GameRecord> findByRoomOrderByIdDesc(String room, Pageable page);
+
     @Modifying
     @Transactional
     @Query("update GameRecord g set g.summary = :summary where g.id = :id")

@@ -47,6 +47,14 @@ public class GameRecord {
     @Column(nullable = false, columnDefinition = "text")
     private String actionLog;
 
+    /** The room it was played in; the room itself may be gone. Null outside rooms. */
+    @Column(length = 20)
+    private String room;
+
+    /** Simulator settings as JSON, needed with the seed to replay. Null: its defaults. */
+    @Column(columnDefinition = "text")
+    private String config;
+
     /**
      * What the engine's /replay/summary answered for this game, kept so it is computed once.
      * Null until first asked for.
@@ -62,7 +70,9 @@ public class GameRecord {
     }
 
     public GameRecord(String tableId, String mode, long seed, Instant startedAt, Instant endedAt, int turns,
-            int botSeats, String actionLog) {
+            int botSeats, String actionLog, String room, String config) {
+        this.room = room;
+        this.config = config;
         this.tableId = tableId;
         this.mode = mode;
         this.seed = seed;
@@ -82,6 +92,8 @@ public class GameRecord {
     public int getTurns() { return turns; }
     public int getBotSeats() { return botSeats; }
     public String getActionLog() { return actionLog; }
+    public String getRoom() { return room; }
+    public String getConfig() { return config; }
     public String getSummary() { return summary; }
     public List<SeatRecord> getSeats() { return seats; }
 }

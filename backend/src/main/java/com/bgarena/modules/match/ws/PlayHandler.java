@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * The bot-facing endpoint, ws://host/play. Messages are JSON objects with a "type".
- * Bot to server: hello {key}, ready {mode}, action {seq, action}, pong.
+ * Bot to server: hello {key}, ready {mode} or {room}, action {seq, action}, pong.
  */
 @Component
 public class PlayHandler extends TextWebSocketHandler {
@@ -62,7 +62,8 @@ public class PlayHandler extends TextWebSocketHandler {
         }
         conn.touch();
         switch (type) {
-            case "ready" -> lobby.ready(conn, m.path("mode").asText("ranked"));
+            case "ready" -> lobby.ready(conn, m.path("mode").asText("ranked"),
+                    m.hasNonNull("room") ? m.get("room").asText() : null);
             case "action" -> {
                 if (!m.path("action").isInt() || !m.path("seq").isIntegralNumber()) {
                     error(session, "an action needs integer fields 'seq' and 'action'");

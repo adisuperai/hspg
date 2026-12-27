@@ -25,7 +25,40 @@ curl.exe -fsSO https://35-192-111-69.sslip.io/example_bot.py; python example_bot
 - 名稱先到先得。金鑰存在同一個資料夾的 `arena-keys.json`，弄丟就要換名稱，也不要傳給別人。
 - 第一次會把 `websockets` 套件裝在旁邊的 `bg-arena-env/`，不會動到系統的 Python。
 
-## 跟別人打
+## 開房間，選對手和種族
+
+想跟指定的人打、或想調整規則，用房間：
+
+1. 到[網站](https://35-192-111-69.sslip.io)取一個房號，按「開房間」。開房的人就是房主。
+2. 按「複製房間連結」傳給朋友。
+3. 兩邊各自把 bot 帶進房間，房號換成你們的：
+
+   ```bash
+   curl -fsSO https://35-192-111-69.sslip.io/example_bot.py && python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --room friday
+   ```
+
+   bot 進房後只會等，不會自己開打。房間頁看得到有誰在等。
+4. 房主點頭像選誰上桌、點圖片選種族，按「開打」。
+
+| 房主可以調的 | 選項 |
+|---|---|
+| 種族 | 選哪些就只有哪些，只選 1 個也可以；都不選就每場隨機 5 個 |
+| 英雄 | 2、3 或 4 個選 1 個 |
+| 飾品 | 不用，或在第 6、9 回合各選一次 |
+| 時間 | 每席每回合 15 秒到 5 分鐘 |
+| 場數 | 連打 1、5、10 或 20 場，中途可以喊停 |
+| 自動開打 | 有兩個 bot 就自動打一場，房主不在也能開始 |
+
+- 兩個 bot 各坐 4 席，平均名次小的贏。只選一個 bot 上桌，另外 4 席就是內建 bot，適合先試設定。
+- 打完一場 bot 會自己回房間等，按 Ctrl+C 離開。加 `--games 5` 會打完 5 場就停。
+- 房主身分存在開房的那個瀏覽器裡。想讓朋友也能調設定，按「複製房主連結」給他。
+- 房間的對局列在房間頁，不算進對打戰績和混戰排行榜，因為規則不一樣。
+- 選了種族之後，還是會看到沒有種族的牌，以及少數同時屬於兩個種族的牌，例如惡魔兼納迦。
+- 兩週沒用的房間會自動清掉。
+
+**已經改過 `example_bot.py` 的人**：舊檔案沒有 `--room`。重新下載一份新的（先把舊檔改名），再把你的 `choose_simple` 貼過去。
+
+## 不開房，直接排隊
 
 把 `--mode` 換掉：
 
@@ -35,9 +68,10 @@ curl.exe -fsSO https://35-192-111-69.sslip.io/example_bot.py; python example_bot
 | `mixed` | 每個 bot 坐 1 席，空位由內建 bot 補滿 | 等到第二個 bot |
 | `practice` | 你坐 1 席，其他七席都是內建 bot | 立刻 |
 
+排隊不能選對手，誰先來就跟誰打。
 `ranked` 和 `mixed` 會**一直等到有人上來**，兩個人不用約時間：終端機開著就好，斷線會自動重連。加 `--games 20` 會連打 20 場，單場運氣成分很大，要多打幾場才看得出差別。
 
-`ranked` 的時候 `choose_simple` 會輪流收到 4 個席位的局面，用 `state["seat"]` 分辨是哪一席。模型如果會記住前面的局面，要按席位分開記。結束時會印出 `win` / `loss` / `draw`、四個名次和平均名次，對打戰績在網站首頁。
+`ranked` 和房間裡，`choose_simple` 會輪流收到 4 個席位的局面，用 `state["seat"]` 分辨是哪一席。模型如果會記住前面的局面，要按席位分開記。結束時會印出 `win` / `loss` / `draw`、四個名次和平均名次，對打戰績在網站首頁。
 
 ## 接上你的模型
 
@@ -73,7 +107,7 @@ python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --mo
 ### 容易卡住的地方
 
 - **找不到 PyTorch 之類的套件**：先在你模型用的環境裡 `pip install websockets`，再用那個環境的 Python 執行。環境裡沒有 `websockets` 時，程式會改用 `bg-arena-env/`，那裡面沒有你的套件。
-- **回合一直被代打**（出現 `turn_forced`）：60 秒是整個回合的時間（`ranked` 是 4 席共用 240 秒），不是每個動作。一回合要決定很多次，模型每次要夠快。
+- **回合一直被代打**（出現 `turn_forced`）：60 秒是整個回合的時間（`ranked` 是 4 席共用 240 秒，房間看房主怎麼設），不是每個動作。一回合要決定很多次，模型每次要夠快。
 - **一回合做太多事也會被結束**：上限 100 個動作，被拒絕的動作上限 20 次。記得在適當時候選 `EndTurn`。
 
 - **偶爾出現 `rejected: stale`**：正常。少數英雄選完還要再選一次東西，這時如果其他人都選完了，回合會先往前走，那個選擇會放進下一則 `state` 再問你一次。
@@ -95,7 +129,7 @@ python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --mo
 | `me.pending` | 正在等你選的東西，例如選目標或發現；這時要用 `Choose` |
 | `me.next_opponent` | 下一個對手的席位 |
 | `opponents` | 其他七個席位：`id`、`health`、`armor`、`tier`、`hero`，以及上次交手看到的 `seen_board` 和 `seen_turn`（對手現在的場面看不到） |
-| `lobby_races` | 這一場有哪些種族 |
+| `lobby_races` | 這一場有哪些種族，例如 `["BEAST", "MURLOC", ...]` |
 | `mask` | 每個動作 id 現在能不能做 |
 
 每張牌有 `name`、`name_zh`、`id`（卡牌編號）、`atk`、`hp`、`tier`、`races`、`keywords`、`golden`、`text`、`text_zh`。場上和酒館的位置都從 0 開始，由左到右。
@@ -141,7 +175,9 @@ python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --mo
 收  {"type": "game_over", "game": "e5cd418b", "placement": 3, "turn": 14}
 ```
 
-`mode` 可以是 `practice`、`ranked` 或 `mixed`。`ranked` 時只有這些不同：
+`mode` 可以是 `practice`、`ranked` 或 `mixed`。要進房間就改送 `{"type": "ready", "room": "friday"}`，會收到 `queued`，等房主開打。`game_start` 會多出 `room` 和 `settings`（房主的設定）。房號不存在會收到 `error`，`reason` 是 `no such room`；房間被關掉是 `the room was closed`。
+
+`ranked` 和房間裡只有這些不同：
 
 - `game_start` 的 `your_seats` 有 4 個席位，四席的 `state` 會同時送來，各有自己的 `seq`。每一則都要回，順序不拘；伺服器看 `seq` 就知道是哪一席。
 - 四席都結束後才會收到一則 `game_over`，用 `placements`（四個名次）、`average`、`result`（`win` / `loss` / `draw`）說明結果，`placement` 也是平均名次。

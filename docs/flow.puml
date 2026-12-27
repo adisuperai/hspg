@@ -42,14 +42,15 @@ Bot -> BE : 開 WebSocket /play
 Bot -> BE : hello {key}
 BE -> DB : 比對金鑰雜湊
 BE --> Bot : welcome {bot, turn_seconds}
-Bot -> BE : ready {mode}
+Bot -> BE : ready {mode} 或 ready {room}
 BE --> Bot : queued {waiting}
 note right of BE
   一直等到有第二個 bot 就開桌。
   ranked：各坐 4 席；
-  mixed：各坐 1 席，空位由內建 bot 補滿。
+  mixed：各坐 1 席，空位由內建 bot 補滿；
+  房間：等房主在網頁上選好對手和種族，按開打。
 end note
-BE -> EN : POST /games {seed}
+BE -> EN : POST /games {seed, config}
 BE --> Bot : game_start {seat, seats}
 
 == 3. 對局（同一條連線，不是一次一個 HTTP 請求）==

@@ -1,6 +1,7 @@
 """Example bot for bg-arena. Connects, plays games, prints what it sees.
 
     python example_bot.py --name mybot --mode ranked            # no account: takes the name, keeps its key
+    python example_bot.py --name mybot --room our-room          # waits in a room made on the website
     python example_bot.py --key dev-key-alice --mode practice   # with a key you already have
 
 With --name, the key is kept in arena-keys.json next to this file. Whoever has that file is that bot.
@@ -80,6 +81,7 @@ async def run(args):
 async def connection(args):
     """One connection. True: all games played; False: unknown key; None: lost, connect again."""
     choose, rng = POLICIES[args.policy], args.rng
+    ready = {"type": "ready", "room": args.room} if args.room else {"type": "ready", "mode": args.mode}
     async with websockets.connect(args.url, max_size=8 * 1024 * 1024) as ws:
         await ws.send(json.dumps({"type": "hello", "key": args.key}))
         last_turn = {}  # per seat: in a ranked game this bot plays four of them
@@ -89,7 +91,9 @@ async def connection(args):
             if t == "welcome":
                 print(f'connected as {m["bot"]}; {m["turn_seconds"]}s per turn; resumed={m["resumed"]}')
                 if not m["resumed"]:
-                    await ws.send(json.dumps({"type": "ready", "mode": args.mode}))
+                    await ws.send(json.dumps(ready))
+            elif t == "queued" and m.get("room"):
+                print(f'in room {m["room"]} with {m["waiting"] - 1} other bots; the owner starts the game on the website', flush=True)
             elif t == "queued":
                 print(f'waiting for a table ({m["waiting"]}/{m["needed"]} bots); leave this running', flush=True)
             elif t == "game_start":
@@ -112,6 +116,8 @@ async def connection(args):
                 return False
             elif t == "error" and "newer connection" in m.get("reason", ""):
                 sys.exit("this bot was started somewhere else; stopping here")
+            elif t == "error" and m.get("reason") in ("no such room", "the room was closed"):
+                sys.exit(f'{m["reason"]}: {args.room}')
             elif t in ("rejected", "turn_forced", "error"):
                 print(f"{t}: {m.get('reason')}")
             elif t in ("game_over", "game_aborted"):
@@ -120,9 +126,9 @@ async def connection(args):
                 else:
                     print(f'{t}: placement {m.get("placement")} {m.get("reason", "")}')
                 args.played += 1
-                if args.played >= args.games:
+                if args.games and args.played >= args.games:
                     return True
-                await ws.send(json.dumps({"type": "ready", "mode": args.mode}))
+                await ws.send(json.dumps(ready))
     return None
 
 
@@ -186,12 +192,15 @@ if __name__ == "__main__":
     who.add_argument("--key", help="play with a key you already have")
     p.add_argument("--mode", choices=["practice", "ranked", "mixed", "duel"], default="practice",
                    help="practice: built-in bots; ranked (or duel): two bots, four seats each; mixed: one seat each")
+    p.add_argument("--room", help="wait in this room instead; it decides who plays and with which settings")
     p.add_argument("--policy", choices=sorted(POLICIES), default="simple")
-    p.add_argument("--games", type=int, default=1)
+    p.add_argument("--games", type=int, help="stop after this many games (default: 1; in a room: never)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--think", type=float, default=0.0, help="seconds to wait before each action")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args()
+    if args.games is None:
+        args.games = 0 if args.room else 1  # 0: no limit
     if websockets is None:
         rerun_with_websockets()
     if args.name:

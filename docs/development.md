@@ -8,7 +8,7 @@
 
 | 資料夾 | 內容 |
 |---|---|
-| `backend/` | Spring Boot 後端：bot 的 WebSocket 入口 `/play`、配桌、回合計時、紀錄、查詢 API `/api/*`、戰績頁 `/`、回放頁 `/replay.html`、統計面板 `/stats.html` |
+| `backend/` | Spring Boot 後端：bot 的 WebSocket 入口 `/play`、配桌、回合計時、紀錄、查詢 API `/api/*`、戰績頁 `/`、房間頁 `/room.html`、回放頁 `/replay.html`、統計面板 `/stats.html` |
 | `engine/` | Python 引擎服務：把 taverngym 包成內部 HTTP API，只給後端呼叫；也負責把一場對局重算成回放資料 |
 | `bots/` | 範例 bot |
 
@@ -77,6 +77,30 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 - 名稱先到先得：已經存在的名稱（包括帳號和 `ARENA_BOT_KEYS` 裡的）一律回 409，不能搶別人的。檔案弄丟就拿不回那個名稱，要換一個。
 - 任何人都能建立 bot，所以和註冊、登入共用每分鐘 30 次的限制。不想開放就設 `ARENA_OPEN_JOIN=false`。
 
+## 房間
+
+房間讓 bot 只等待、不自動配對，由房主決定誰上場和規則。玩家怎麼用寫在 [README](../README.md)。
+
+- `rooms` 表存房號、設定（JSON）和房主權杖的雜湊。誰在房裡等只放在記憶體：後端重啟後 bot 會自己重連並再送一次 `ready`，所以不用存。連打剩幾場也在記憶體，重啟後要重新按開打。
+- 開房不用登入。`POST /api/rooms` 回傳一把權杖，瀏覽器存在 localStorage，之後的修改都放在 `X-Room-Token` 標頭。房主連結把權杖放在網址 `#` 後面，瀏覽器不會把那一段送到伺服器。
+- 設定的白名單在 `RoomSettings`，`engineConfig()` 轉成模擬器自己的設定名稱。只放實際有作用的：這版模擬器的時光扭曲和黑暗贈禮開關改了也沒有差別，所以沒有提供。
+- 重播一場需要種子、動作和設定三樣，所以設定跟著對局存在 `games.config`。
+
+| API | 用途 |
+|---|---|
+| `GET /api/lobby` | 所有房間、兩種排隊裡有誰、進行中的桌 |
+| `POST /api/rooms` | `{name, settings?}` → `{name, token}`，每分鐘最多 20 間 |
+| `GET /api/rooms/{房號}` | 設定、誰在等、正在打的那場；帶權杖時 `owner` 說明是不是房主 |
+| `GET /api/rooms/{房號}/games` | 這個房間最近 100 場 |
+| `PUT /api/rooms/{房號}/settings` | 房主改設定，下一場生效 |
+| `POST /api/rooms/{房號}/start` | 房主開打，`{bots: [一個或兩個], games: 1 到 50}` |
+| `POST /api/rooms/{房號}/stop` | 房主取消連打剩下的場次，正在打的那場會打完 |
+| `DELETE /api/rooms/{房號}` | 房主關房 |
+
+## 頁面外觀
+
+`arena.css` 和 `arena.js` 是所有頁面共用的底色、頭像、種族圖和頁首。做法參考 A' Design Award 介面類的得獎作品：[Datalense](https://competition.adesignaward.com/ada-winner-design.php?ID=162927) 和 [Epichust](https://competition.adesignaward.com/ada-winner-design.php?ID=141914) 讓場景本身就是介面，所以房間畫成一張桌子；[Journeylink](https://competition.adesignaward.com/ada-winner-design.php?ID=167866) 用圓形頭像表示誰在場，底色保持中性。
+
 ## 帳號與金鑰
 
 帳號是選用的，好處是金鑰弄丟可以自己換一把。首頁的「用帳號管理金鑰」：註冊、登入之後按「拿指令」，就會得到一段填好金鑰的指令，貼到終端機就能上來排隊。範例 bot 由網站自己提供（`/example_bot.py`），使用者不需要碰 GitHub。
@@ -140,8 +164,8 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 
 | 層 | 怎麼跑 | 測什麼 |
 |---|---|---|
-| 後端（27 個） | `cd backend && ./mvnw verify` | 啟動整個後端，從外面用 WebSocket 和 HTTP 打它：連線協定、過期和不合法的動作、斷線重連、回合限制、註冊登入、金鑰更換、對局記錄。引擎用一個假的 HTTP 服務代替，所以每場只有三回合、結果固定 |
-| 引擎（8 個） | 見下方指令 | 規則服務的 HTTP 介面 |
+| 後端（34 個） | `cd backend && ./mvnw verify` | 啟動整個後端，從外面用 WebSocket 和 HTTP 打它：連線協定、過期和不合法的動作、斷線重連、回合限制、房間、註冊登入、金鑰更換、對局記錄。引擎用一個假的 HTTP 服務代替，所以每場只有三回合、結果固定 |
+| 引擎（11 個） | 見下方指令 | 規則服務的 HTTP 介面 |
 | 壓測 | `python bots/loadtest.py --bots 100` | 同時很多桌時的回應時間（見設計文件第 5 節） |
 
 ```bash

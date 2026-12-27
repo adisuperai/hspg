@@ -18,6 +18,9 @@ public final class Dtos {
             double avgB, double top4RateA, double top4RateB) {
     }
 
+    public record BotRow(String bot, long games) {
+    }
+
     public record SeatRow(int seat, String bot, int placement, String hero, String heroZh, int timeouts,
             int takenOverRounds) {
     }
@@ -31,6 +34,6 @@ public final class Dtos {
     }
 
     public record GameRow(long id, String tableId, String mode, long seed, Instant startedAt, Instant endedAt,
-            double seconds, int turns, int botSeats, List<SeatRow> seats) {
+            double seconds, int turns, int botSeats, String room, List<SeatRow> seats) {
     }
 }

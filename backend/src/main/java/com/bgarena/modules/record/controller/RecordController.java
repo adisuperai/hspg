@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bgarena.modules.engine.service.EngineClient;
 import com.bgarena.modules.match.service.Lobby;
 import com.bgarena.modules.record.dto.Dtos.BotGame;
+import com.bgarena.modules.record.dto.Dtos.BotRow;
 import com.bgarena.modules.record.dto.Dtos.DuelRow;
 import com.bgarena.modules.record.dto.Dtos.GameRow;
 import com.bgarena.modules.record.dto.Dtos.LeaderboardRow;
@@ -94,6 +95,12 @@ public class RecordController {
         } catch (EngineClient.Unavailable e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body("{\"error\":\"the game engine is unavailable\"}");
         }
+    }
+
+    /** Every bot that has finished a game, busiest first. */
+    @GetMapping("/bots")
+    public List<BotRow> bots() {
+        return records.bots();
     }
 
     /** One bot's recent games with their per-turn summaries; the statistics page adds them up. */
