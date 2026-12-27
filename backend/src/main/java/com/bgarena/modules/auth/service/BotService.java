@@ -40,7 +40,7 @@ public class BotService {
         return repo.findByKeyHash(hash(key));
     }
 
-    static String hash(String key) {
+    public static String hash(String key) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(md.digest(key.getBytes(StandardCharsets.UTF_8)));

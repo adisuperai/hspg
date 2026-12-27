@@ -10,7 +10,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * Starts the whole backend on a free port with an in-memory database and the fake engine. Tests
  * talk to it from outside, over WebSocket and HTTP, the way bots and browsers do.
  *
- * Each test uses its own bot (t1 to t12, key "key-t1" ...), so a game one test leaves behind
+ * Each test uses its own bot (t1 to t24, key "key-t1" ...), so a game one test leaves behind
  * never gets in the way of another.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -24,7 +24,7 @@ public abstract class ArenaTest {
     @DynamicPropertySource
     static void arena(DynamicPropertyRegistry r) {
         StringBuilder keys = new StringBuilder();
-        for (int i = 1; i <= 12; i++) {
+        for (int i = 1; i <= 24; i++) {
             keys.append(i == 1 ? "" : ",").append("t").append(i).append(":key-t").append(i);
         }
         r.add("arena.engine-url", ENGINE::url);

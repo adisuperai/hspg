@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import com.bgarena.config.ArenaProperties;
 import com.bgarena.modules.engine.service.EngineClient;
 import com.bgarena.modules.record.service.RecordService;
+import com.bgarena.modules.room.model.RoomSettings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -48,6 +49,17 @@ public class Table implements Runnable {
     public record ReconnectEvent(String bot) implements Event {
     }
 
+    /** Where the game is played and how. room and settings are null outside a room. */
+    public record Rules(String room, RoomSettings settings, int turnSeconds) {
+        static Rules standard(ArenaProperties props) {
+            return new Rules(null, null, props.turnSeconds());
+        }
+
+        String engineConfig() {
+            return settings == null ? null : settings.engineConfig();
+        }
+    }
+
     static final class Seat {
         final int index;
         final String bot; // null: built-in bot
@@ -75,14 +87,17 @@ public class Table implements Runnable {
     private final Lobby lobby;
     private final RecordService records;
     private final ArenaProperties props;
+    private final Rules rules;
     private final Map<String, Long> lastSeq = new HashMap<>(); // per bot, over all its seats
     private final int turnSeconds;
     private final Instant startedAt = Instant.now();
+    private volatile int turn; // for the lobby page
     private String gameId;
     private long deadline;
 
     public Table(String tableId, String mode, long seed, List<String> botsBySeat, EngineClient engine, Lobby lobby,
-            RecordService records, ArenaProperties props) {
+            RecordService records, ArenaProperties props, Rules rules) {
+        this.rules = rules;
         this.tableId = tableId;
         this.mode = mode;
         this.seed = seed;
@@ -95,13 +110,20 @@ public class Table implements Runnable {
         for (String b : botsBySeat) {
             perBot = b == null ? perBot : Math.max(perBot, Collections.frequency(botsBySeat, b));
         }
-        this.turnSeconds = props.turnSeconds() * perBot;
+        this.turnSeconds = rules.turnSeconds() * perBot;
         for (int i = 0; i < SEATS; i++) {
             seats[i] = new Seat(i, botsBySeat.get(i));
         }
     }
 
     public String id() { return tableId; }
+
+    public String room() { return rules.room(); }
+
+    public Lobby.TableView view() {
+        return new Lobby.TableView(tableId, mode, rules.room(), List.copyOf(seatsByBot().keySet()), turn,
+                startedAt.toEpochMilli());
+    }
 
     public void offer(Event e) { events.add(e); }
 
@@ -141,7 +163,7 @@ public class Table implements Runnable {
     }
 
     private void play() throws InterruptedException {
-        gameId = engine.create(seed).get("id").asText();
+        gameId = engine.create(seed, rules.engineConfig()).get("id").asText();
         log.info("table {} started: mode={} seed={} seats={}", tableId, mode, seed, seatNames());
         for (List<Seat> own : seatsByBot().values()) {
             ObjectNode m = msg("game_start");
@@ -149,6 +171,9 @@ public class Table implements Runnable {
             ArrayNode mine = m.putArray("your_seats");
             own.forEach(s -> mine.add(s.index));
             m.set("seats", seatNames());
+            if (rules.room() != null) {
+                m.put("room", rules.room()).set("settings", rules.settings().json());
+            }
             send(own.get(0), m);
         }
 
@@ -163,6 +188,7 @@ public class Table implements Runnable {
             int turn = st.get("turn").asInt();
             if (turn != round) {
                 round = turn;
+                this.turn = turn;
                 deadline = System.currentTimeMillis() + turnSeconds * 1000L;
                 for (Seat s : seats) {
                     s.actions = 0;
@@ -311,7 +337,7 @@ public class Table implements Runnable {
                     hero.path("name").asText(null), hero.path("name_zh").asText(null), s.timeouts, s.takenOverRounds));
         }
         long id = records.save(tableId, mode, seed, startedAt, Instant.now(), st.get("turn").asInt(),
-                full.get("log").toString(), results);
+                full.get("log").toString(), rules.room(), rules.engineConfig(), results);
         log.info("table {} finished: record={} turns={} placements={}", tableId, id, st.get("turn").asInt(),
                 st.get("placements"));
         try {

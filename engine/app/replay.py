@@ -14,13 +14,18 @@ _PREFIX = re.compile(r"^\[t\d+\]\s*")
 _INDEX = re.compile(r"\d+")
 
 
+def new_game(seed: int, config: dict | None = None) -> tg.Game:
+    return tg.Game(seed=seed, config_json=json.dumps(config)) if config else tg.Game(seed=seed)
+
+
 def _strip(line: str) -> str:
     return _PREFIX.sub("", line)
 
 
 class _Builder:
-    def __init__(self, seed: int, log: list[list[int]], seat: int):
+    def __init__(self, seed: int, log: list[list[int]], seat: int, config: dict | None):
         self.seed = seed
+        self.config = config
         self.log = log
         self.seat = seat
         self.cards: dict[str, dict] = {}  # static card facts, sent once
@@ -141,8 +146,8 @@ class _Builder:
         # Two copies of the game run side by side. A view of a recording game carries every combat
         # frame of the last turn and is slow to produce, so the recording copy is read once per
         # turn (combats, log lines) and the plain copy after each of this seat's actions.
-        g = tg.Game(seed=self.seed)
-        rec = tg.Game(seed=self.seed)
+        g = new_game(self.seed, self.config)
+        rec = new_game(self.seed, self.config)
         rec.set_record_log(True)
         seat = self.seat
         view = None  # this seat's view, kept while the turn does not change
@@ -185,6 +190,7 @@ class _Builder:
             "seat": seat,
             "seed": self.seed,
             "rules": tg.game_version(),
+            "races": last["lobby_races"],
             "over": g.is_over(),
             "placements": list(g.placements()),
             "heroes": [heroes.get(i) for i in range(SEATS)],
@@ -193,8 +199,8 @@ class _Builder:
         }
 
 
-def build(seed: int, log: list[list[int]], seat: int) -> dict:
-    return _Builder(seed, log, seat).run()
+def build(seed: int, log: list[list[int]], seat: int, config: dict | None = None) -> dict:
+    return _Builder(seed, log, seat, config).run()
 
 
 # ---------- per-turn summary of all eight seats, for the statistics page ----------
@@ -212,11 +218,11 @@ def _board(cards: list) -> dict:
     return {"n": len(cards), "atk": sum(c.get("atk") or 0 for c in cards), "hp": sum(c.get("hp") or 0 for c in cards)}
 
 
-def summary(seed: int, log: list[list[int]]) -> dict:
+def summary(seed: int, log: list[list[int]], config: dict | None = None) -> dict:
     """One row per turn and seat: the board it took into combat, whom it met and how that went,
     and after the turn its health, tavern tier and running bonuses."""
-    g = tg.Game(seed=seed)
-    rec = tg.Game(seed=seed)  # a second copy with combat recording on, read once per turn
+    g = new_game(seed, config)
+    rec = new_game(seed, config)  # a second copy with combat recording on, read once per turn
     rec.set_record_log(True)
     turns = []
     heroes = [None] * SEATS

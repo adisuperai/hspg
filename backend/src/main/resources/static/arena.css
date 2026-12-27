@@ -1,0 +1,57 @@
+/* Shared by every page: a tavern at night. Warm neutrals; brass for what you can press; green and red
+   only for results; colour otherwise comes from the pictures. */
+:root {
+  color-scheme:dark;
+  --bg:#191613; --panel:#231f1a; --panel2:#2d2822; --line:#3d362e; --fg:#f0e8dc; --muted:#a79b8b;
+  --gold:#dca94b; --accent:var(--gold); --good:#6fbf83; --bad:#e2705f;
+  --felt:#2c5747; --felt2:#21443a; --wood:#5b3f28; --wood2:#3d2a1b;
+  --sans:"Segoe UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+  --mono:Consolas,ui-monospace,Menlo,monospace;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 var(--sans); }
+a { color:var(--gold); text-underline-offset:3px; }
+[hidden] { display:none !important; }
+button, select, input { font:inherit; color:var(--fg); }
+button, .btn { background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:6px 14px; cursor:pointer; color:var(--fg); text-decoration:none; }
+button:hover:not(:disabled), .btn:hover { border-color:var(--gold); }
+button:disabled { opacity:.45; cursor:default; }
+button.go { background:var(--gold); border-color:var(--gold); color:#22180a; font-weight:700; }
+button.go:hover:not(:disabled) { background:#e9ba62; }
+input:not([type=checkbox]):not([type=range]):not([type=radio]), select { background:#14110f; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+select { max-width:100%; }
+button.go { white-space:nowrap; }
+input[type=checkbox], input[type=range] { accent-color:var(--gold); }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+code, pre { font-family:var(--mono); font-size:13px; }
+.muted { color:var(--muted); } .small { font-size:13px; }
+.good { color:var(--good); } .bad { color:var(--bad); }
+
+.top { display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; padding:10px 24px; background:#120f0d; border-bottom:1px solid var(--line); }
+.top .brand { display:flex; align-items:center; gap:10px; color:var(--fg); text-decoration:none; font-size:19px; font-weight:700; }
+.top .brand:hover { color:var(--gold); }
+.top .brand svg { width:30px; height:30px; display:block; }
+.top nav { display:flex; gap:20px; }
+.top nav a { color:var(--muted); text-decoration:none; padding:4px 0; }
+.top nav a:hover, .top nav a[aria-current] { color:var(--fg); }
+.top .grow { flex:1; }
+
+/* a bot's portrait */
+.face { position:relative; display:inline-flex; align-items:center; justify-content:center; flex:none; width:var(--size,44px); height:var(--size,44px); border-radius:50%;
+        overflow:hidden; background:hsl(var(--hue,30) 28% 30%); box-shadow:0 0 0 2px #14100c, 0 0 0 3px #7c6442; vertical-align:middle; }
+.face b { font-size:calc(var(--size,44px) * .36); font-weight:600; }
+.face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 22%; transform:scale(1.22); transform-origin:50% 30%; }
+.who { display:inline-flex; align-items:center; gap:9px; color:inherit; text-decoration:none; }
+a.who:hover { color:var(--gold); }
+
+/* a minion type */
+.tribe { position:relative; display:inline-block; flex:none; width:var(--size,34px); height:var(--size,34px); border-radius:50%; overflow:hidden; background:#14100c; box-shadow:0 0 0 1px #14100c, 0 0 0 2px #7c6442; }
+.tribe img { width:100%; height:100%; object-fit:cover; transform:scale(1.4); transform-origin:50% 32%; display:block; }
+.tribe.any { display:inline-flex; align-items:center; justify-content:center; color:#c9b994; font-weight:700; box-shadow:0 0 0 1px rgba(0,0,0,.4) inset, 0 0 0 1px rgba(255,255,255,.12); background:rgba(0,0,0,.24); }
+
+.cmd { display:flex; align-items:stretch; border:1px solid var(--line); border-radius:6px; background:#110e0c; overflow:hidden; }
+.cmd pre { flex:1; min-width:0; margin:0; padding:11px 14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.cmd button { border:0; border-left:1px solid var(--line); border-radius:0; min-width:76px; }
+
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+.scroll { overflow-x:auto; }

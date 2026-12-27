@@ -8,7 +8,7 @@ skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #444444
 }
-title 資料表與關聯（backend/src/main/resources/db/migration/V1__schema.sql）
+title 資料表與關聯（backend/src/main/resources/db/migration/）
 
 class bots {
   **id** bigint <<PK>>
@@ -29,13 +29,23 @@ class games {
   **id** bigint <<PK>>
   --
   table_id varchar(16)
-  mode 'practice' | 'ranked' | 'mixed'
+  mode 'practice' | 'ranked' | 'mixed' | 'room'
   seed bigint
   started_at, ended_at timestamptz
   turns int
   bot_seats int（0 到 8）
   action_log text
   summary text 可空
+  room varchar(20) 可空
+  config text 可空（規則設定，重播要用）
+}
+class rooms {
+  **id** bigint <<PK>>
+  --
+  name varchar(20) <<unique>>
+  settings text（JSON）
+  owner_hash varchar(64)
+  created_at, last_used_at timestamptz
 }
 class seats {
   **id** bigint <<PK>>
@@ -52,6 +62,7 @@ class seats {
 }
 
 bots "1" -- "0..*" sessions : 一個帳號可在多個瀏覽器登入\n刪帳號時一起刪
+rooms .. games : 只抄房號，關房後對局還在
 games "1" -- "8" seats : 一場八個座位\n刪對局時一起刪
 bots "0..1" -- "0..*" seats : 空值表示內建 bot
 @enduml

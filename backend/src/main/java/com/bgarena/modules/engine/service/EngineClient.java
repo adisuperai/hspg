@@ -61,11 +61,12 @@ public class EngineClient {
     /**
      * Starts a game on the next engine in turn. The id returned here is "<engine number>.<the
      * engine's own id>", so every later call for this game finds the same engine again without
-     * the backend keeping a table of where games are.
+     * the backend keeping a table of where games are. config is a JSON object of simulator settings,
+     * or null for its defaults.
      */
-    public JsonNode create(long seed) {
+    public JsonNode create(long seed, String config) {
         int i = Math.floorMod(next.getAndIncrement(), bases.size());
-        JsonNode made = call(bases.get(i), "POST", "/games", "{\"seed\":" + seed + "}", SHORT);
+        JsonNode made = call(bases.get(i), "POST", "/games", "{\"seed\":" + seed + ",\"config\":" + config + "}", SHORT);
         return json.createObjectNode().put("id", i + "." + made.get("id").asText());
     }
 
@@ -104,7 +105,7 @@ public class EngineClient {
 
     /**
      * What the replay page shows for one seat of a finished game. seedAndLog is the stored
-     * {"seed":..,"log":..} text. The engine re-runs the whole game, so this may take seconds.
+     * {"seed":..,"log":..,"config":..} text. The engine re-runs the whole game, so this may take seconds.
      */
     public JsonNode replaySeat(String seedAndLog, int seat) {
         return call(any(), "POST", "/replay/seats/" + seat, seedAndLog, Duration.ofSeconds(60));

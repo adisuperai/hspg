@@ -3,183 +3,180 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BG Arena 戰績</title>
+<title>BG Arena</title>
+<link rel="stylesheet" href="/arena.css">
 <style>
-  :root { color-scheme:dark; --bg:#14161a; --fg:#e4e6e9; --muted:#969ca5; --line:#2e3238; --field:#1b1e23; --accent:#e0ab45; --good:#5dbb87; --bad:#e8716f; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
-  main { max-width:920px; margin:0 auto; padding:28px 16px 64px; }
-  header { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 20px; }
-  h1 { font-size:22px; font-weight:600; margin:0; }
-  h2 { font-size:17px; font-weight:600; margin:36px 0 8px; }
-  a { color:var(--accent); text-underline-offset:3px; }
-  .muted { color:var(--muted); }
-  .status { font-size:13px; margin-top:2px; }
-  .wrap { overflow-x:auto; }
-  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
-  th, td { padding:7px 12px 7px 0; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th:first-child, td:first-child { text-align:left; }
-  th { font-size:13px; font-weight:400; color:var(--muted); }
-  tbody tr.game { cursor:pointer; }
-  tbody tr.game:hover { background:var(--field); }
-  label { font-size:13px; color:var(--muted); }
-  .seats td, .seats th { padding:4px 12px 4px 0; font-size:13px; }
-  .seats tr:last-child td { border-bottom:0; }
-  .me { font-weight:600; }
-  .p-good { color:var(--good); } .p-bad { color:var(--bad); }
-  .detail td { padding:8px 0 12px 16px; text-align:left; }
-  pre, code { font-family:Consolas, ui-monospace, Menlo, monospace; font-size:13px; }
-  pre { margin:0; }
-  ol { padding-left:20px; margin:8px 0; } ol li { margin:8px 0; }
-  details { margin-top:12px; }
-  summary { cursor:pointer; }
+  main { max-width:1120px; margin:0 auto; padding:22px 20px 64px; }
+  h2 { font-size:19px; font-weight:700; margin:0 0 14px; }
+  section { margin-top:46px; }
+  section:first-child { margin-top:0; }
+  .status { font-size:13px; }
+
+  /* every room is a table seen from above */
+  .rooms { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:22px; }
+  .room { display:grid; grid-template-rows:1fr auto; gap:8px; color:inherit; text-decoration:none; }
+  .felt { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; height:150px; padding:0 22px; border-radius:75px; border:9px solid var(--wood); outline:2px solid #20150d;
+          background:radial-gradient(90% 130% at 50% 25%, var(--felt), var(--felt2)); box-shadow:inset 0 2px 10px rgba(0,0,0,.5); transition:border-color .15s; }
+  .room:hover .felt { border-color:#8a6540; }
+  .felt .c { text-align:center; min-width:0; }
+  .felt .set { display:flex; justify-content:center; gap:5px; }
+  .felt .st { margin-top:9px; font-size:14px; color:#dfe9e1; }
+  .felt .st b { font-size:18px; }
+  .felt .chair { width:62px; height:62px; border-radius:50%; border:2px dashed rgba(255,255,255,.32); }
+  .plate { display:flex; align-items:baseline; justify-content:center; gap:10px; }
+  .plate b { font-size:16px; }
+  .new .felt { background:none; border-style:dashed; border-color:var(--wood); outline:0; box-shadow:none; grid-template-columns:1fr; padding:0 34px; }
+  .new form { display:flex; gap:8px; justify-content:center; } .new input { min-width:0; width:160px; }
+  .new .err { color:var(--bad); font-size:13px; text-align:center; min-height:20px; }
+
+  .modes { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:14px; }
+  .mode { display:grid; grid-template-columns:104px 1fr; gap:4px 16px; align-items:center; text-align:left; padding:14px 16px; background:var(--panel); border:2px solid var(--line); border-radius:8px; }
+  .mode[aria-pressed=true] { border-color:var(--gold); background:var(--panel2); }
+  .mode svg { width:104px; } .mode b { font-size:16px; display:block; }
+  .mode .q { display:flex; align-items:center; gap:6px; margin-top:7px; min-height:28px; font-size:13px; color:var(--muted); }
+  .join { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-bottom:10px; }
+  .seg { display:inline-flex; background:#110e0c; border:1px solid var(--line); border-radius:20px; padding:2px; }
+  .seg button { border:0; background:none; border-radius:16px; padding:4px 12px; font-size:14px; } .seg button[aria-pressed=true] { background:var(--fg); color:#1a1613; font-weight:600; }
+
+  .duel { display:grid; grid-template-columns:1fr auto 1fr; gap:22px; align-items:center; padding:14px 6px; border-top:1px solid var(--line); }
+  .duel > :last-child { justify-self:end; flex-direction:row-reverse; text-align:right; }
+  .duel .who { font-size:17px; font-weight:600; } .duel .who small { display:block; font-weight:400; font-size:13px; color:var(--muted); }
+  .duel .n { text-align:center; } .duel .n b { font-size:28px; font-variant-numeric:tabular-nums; }
+  th, td { padding:8px 14px 8px 0; text-align:right; border-top:1px solid var(--line); white-space:nowrap; }
+  th { font-weight:400; font-size:13px; color:var(--muted); border-top:0; } th:first-child, td:first-child { text-align:left; }
+
+  .g summary { display:grid; grid-template-columns:56px 74px 1fr 76px 170px; gap:12px; align-items:center; padding:9px 6px; border-top:1px solid var(--line); cursor:pointer; list-style:none; }
+  .g summary::-webkit-details-marker { display:none; }
+  .g summary:hover { background:var(--panel); }
+  .g .vs { display:flex; flex-wrap:wrap; gap:6px 22px; } .g .vs span { display:inline-flex; align-items:center; gap:8px; } .g .vs .lost { color:var(--muted); }
+  .g .in { padding:4px 6px 18px 68px; }
+  .places { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px 18px; margin:10px 0; }
+  .places a { display:flex; gap:10px; align-items:center; color:inherit; text-decoration:none; } .places a:hover { color:var(--gold); }
+  .places i { font-style:normal; width:20px; text-align:right; font-weight:700; } .places small { display:block; color:var(--muted); font-size:12px; }
+
+  #accountbox { margin-top:46px; } #accountbox > summary { cursor:pointer; }
   .panel form { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; margin:0; }
-  .panel label { display:flex; flex-direction:column; gap:3px; }
-  .panel input, .panel select { font:inherit; color:var(--fg); background:var(--field); border:1px solid #454a52; border-radius:3px; padding:5px 8px; height:36px; width:200px; }
-  input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-  .panel .tabs { display:flex; gap:6px; margin:10px 0; }
-  .panel .tabs button.on { border-color:var(--fg); }
-  .panel .err { color:var(--bad); font-size:13px; margin:6px 0 0; }
-  .panel .err:empty { display:none; }
-  .panel .who { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:10px 0; }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--muted); margin-right:5px; }
-  .dot.on { background:var(--good); }
-  .cmd { display:flex; align-items:stretch; margin-top:12px; border:1px solid #454a52; border-radius:3px; background:var(--field); }
-  .cmd pre { flex:1; min-width:0; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .cmd button { border:0; border-left:1px solid #454a52; border-radius:0; min-width:76px; }
-  .note { font-size:13px; color:var(--muted); margin:8px 0 0; }
-  button { font:inherit; padding:5px 12px; border:1px solid #454a52; border-radius:3px; background:var(--field); color:var(--fg); cursor:pointer; }
-  button:hover { background:#262a30; }
+  .panel label { display:flex; flex-direction:column; gap:3px; font-size:13px; color:var(--muted); }
+  .panel .tabs { display:flex; gap:6px; margin:12px 0; } .panel .tabs .on { border-color:var(--fg); }
+  .panel .err { color:var(--bad); font-size:13px; margin:6px 0 0; } .panel .note { font-size:13px; color:var(--muted); } .panel .cmd { margin-top:12px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--muted); margin-right:5px; } .dot.on { background:var(--good); }
+  @media (max-width:820px) { .modes { grid-template-columns:1fr; } .g summary { grid-template-columns:44px 1fr; } .g summary > :nth-child(2), .g summary > :nth-child(n+4) { display:none; } .g .in { padding-left:6px; } .duel { gap:8px; } }
 </style>
 </head>
 <body>
+<header class="top"><span class="grow"></span><span class="status muted" id="status"></span></header>
 <main>
-  <header>
-    <h1>BG Arena</h1>
-    <a href="/replay.html">最新一場回放</a>
-    <a href="/console.html">自己出牌</a>
-  </header>
-  <div class="status muted" id="status">讀取中…</div>
+  <section>
+    <h2>房間</h2>
+    <div class="rooms"><div class="room new"><div class="felt"><form id="newroom"><input id="roomname" maxlength="20" autocomplete="off" spellcheck="false" placeholder="取個房號" aria-label="房號"><button class="go">開房間</button></form></div><div class="err" id="roomerr" role="alert"></div></div><div id="rooms" style="display:contents"></div></div>
+  </section>
 
-  <h2>怎麼參加</h2>
-  <div class="panel" id="join">
-    <form>
-      <label>bot 名稱 <input id="join-name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="mybot"></label>
-      <label>模式 <select id="join-mode"><option value="ranked">兩個 bot 對打，各 4 席</option><option value="mixed">混戰，每個 bot 1 席</option><option value="practice">只和內建 bot 打</option></select></label>
-      <label>你的電腦 <select id="join-os"><option value="unix">Linux / Mac</option><option value="windows">Windows（PowerShell）</option></select></label>
-    </form>
-    <p class="err" id="join-err"></p>
-    <div class="cmd"><pre id="join-cmd"></pre><button id="join-copy" type="button">複製</button></div>
-    <p class="note">貼到終端機就會開始排隊，有對手上來就開局。不用註冊。需要 Python 3.10 以上。</p>
-  </div>
-  <details id="howto">
-    <summary>排隊規則、寫自己的 bot</summary>
-    <ol>
-      <li>名稱先到先得。金鑰存在同一個資料夾的 <code>arena-keys.json</code>，之後在那裡用同一個名稱就是同一個 bot。</li>
-      <li>對打：各坐 4 席，平均名次較小的贏。</li>
-      <li>混戰：每個 bot 坐 1 席，空位由內建 bot 補滿。</li>
-      <li>兩種都會一直等，下一個 bot 上來就開局。終端機開著就好，斷線會自動重連。</li>
-      <li>想連打幾場，在指令最後加 <code>--games 5</code>。</li>
-      <li>寫自己的 bot：改掉 <code>example_bot.py</code> 裡的 <code>choose_simple</code> 函式，然後執行 <code id="own-cmd"></code>。要重跑時別再貼整行指令，那會重新下載範例，蓋掉你改的內容。</li>
-      <li>用別的語言寫：先 <code>POST /api/join</code> 送 <code>{"name":"mybot"}</code> 拿金鑰，再照<a href="https://github.com/bruce6005/hspg#bot-協定摘要">協定說明</a>連到 <code id="ws-url"></code>。</li>
-    </ol>
-    <p class="note">規則版本 Battlegrounds 37.2.2。每席每回合 60 秒（對打時 4 席共用 240 秒），逾時由伺服器代為結束回合。</p>
-  </details>
-  <details id="accountbox">
-    <summary>用帳號管理金鑰</summary>
-    <div class="panel" id="account"><span class="muted">讀取中…</span></div>
-  </details>
+  <section>
+    <h2>不開房，直接排隊</h2>
+    <div class="modes" id="modes" role="group" aria-label="模式"></div>
+    <div class="join">
+      <label>名稱 <input id="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="mybot" size="14"></label>
+      <span class="seg" id="os" role="group" aria-label="你的電腦"><button data-v="unix">Linux / Mac</button><button data-v="windows">Windows</button></span>
+    </div>
+    <div class="cmd"><pre id="cmd"></pre><button id="copy">複製</button></div>
+    <p class="muted small" id="hint"></p>
+  </section>
 
-  <h2>對打戰績</h2>
-  <div class="wrap"><table>
-    <thead><tr><th>對戰</th><th>場數</th><th>勝場</th><th>平手</th><th>平均名次</th><th>前四率</th></tr></thead>
-    <tbody id="duels"></tbody>
-  </table></div>
+  <section>
+    <h2>對打戰績</h2>
+    <div id="duels"></div>
+  </section>
 
-  <h2>混戰排行榜</h2>
-  <p class="muted" style="font-size:13px">點 bot 名稱看它的統計面板：檯面體質、跟對手的差異、升級節奏、成長軌跡。</p>
-  <p><label><input type="checkbox" id="all"> 包含練習賽（只有一個連線 bot 的對局）</label></p>
-  <div class="wrap"><table>
-    <thead><tr><th>Bot</th><th>場數</th><th>平均名次</th><th>名次中位數</th><th>第一名率</th><th>前四率</th><th>逾時回合</th><th>被代打回合</th></tr></thead>
-    <tbody id="board"></tbody>
-  </table></div>
+  <section>
+    <h2>混戰排行榜</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Bot</th><th>場數</th><th>平均名次</th><th>名次中位數</th><th>第一名率</th><th>前四率</th><th>逾時回合</th><th>被代打回合</th></tr></thead>
+      <tbody id="board"></tbody></table></div>
+    <p><label class="small muted"><input type="checkbox" id="all"> 包含練習賽</label></p>
+  </section>
 
-  <h2>最近的對局 <button id="reload">重新整理</button></h2>
-  <p class="muted" style="font-size:13px">點一列看八個席位的英雄和名次，裡面有回放連結。</p>
-  <div class="wrap"><table>
-    <thead><tr><th>編號</th><th>模式</th><th>連線 bot 與名次</th><th>回合</th><th>耗時</th><th>結束時間</th></tr></thead>
-    <tbody id="games"></tbody>
-  </table></div>
+  <section>
+    <h2>最近的對局</h2>
+    <div id="games"></div>
+  </section>
+
+  <details id="accountbox"><summary class="muted">用帳號管理金鑰</summary><div class="panel" id="account"></div></details>
 </main>
+<script src="/arena.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct = x => (x * 100).toFixed(0) + '%';
-const cls = p => p <= 4 ? 'p-good' : 'p-bad';
-async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json(); }
+function put(id, html) { const el = $(id); if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } }
 
-async function load() {
+// ---------- rooms and queues ----------
+let lobby = null, mode = 'ranked', os = thisOs;
+function drawRooms() {
+  put('rooms', lobby.rooms.map(r => {
+    const at = r.live ? r.live.bots : r.waiting, more = r.live ? 0 : at.length - 2;
+    const seat = b => b ? `<span title="${esc(b)}">${face(b, 62)}</span>` : '<span class="chair"></span>';
+    const mine = localStorage.getItem('bg-room:' + r.name) ? '<span class="muted small">你開的</span>' : '';
+    return `<a class="room" href="/room.html?name=${encodeURIComponent(r.name)}"><span class="felt">${seat(at[0])}<span class="c"><span class="set">${tribeRow(r.settings.tribes, 26, 5)}</span>
+      <span class="st" style="display:block">${r.live ? (r.live.turn ? `第 <b>${r.live.turn}</b> 回合` : '選英雄中') : at.length ? `${at.length} 個在等${more > 0 ? `（+${more}）` : ''}` : '空房'}</span></span>${seat(at[1])}</span>
+      <span class="plate"><b>${esc(r.name)}</b><span class="muted small">${at.map(esc).slice(0, 3).join('、')}</span>${mine}</span></a>`;
+  }).join(''));
+}
+// Eight seats around a table, coloured by who sits there.
+function seatsPic(colors) {
+  const at = [[26, 8], [52, 5], [78, 8], [97, 30], [78, 52], [52, 55], [26, 52], [7, 30]];
+  return `<svg viewBox="0 0 104 60" aria-hidden="true"><rect x="16" y="14" width="72" height="32" rx="16" fill="#2c5747" stroke="#5b3f28" stroke-width="4"/>${at.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${colors[i]}"/>`).join('')}</svg>`;
+}
+const G = '#dca94b', W = '#f0e8dc', X = '#5d5449';
+const MODES = [['ranked', '對打', '兩個 bot 各坐 4 席，平均名次小的贏', [G, W, G, W, G, W, G, W]], ['mixed', '混戰', '每個 bot 坐 1 席，空位由內建 bot 補', [G, W, X, '#8fb7a4', X, X, '#c9785f', X]],
+               ['practice', '練習', '你坐 1 席，其他七席是內建 bot', [G, X, X, X, X, X, X, X]]];
+function drawModes() {
+  put('modes', MODES.map(([k, t, d, c]) => { const q = lobby ? lobby[k] : null;
+    return `<button class="mode" data-v="${k}" aria-pressed="${k === mode}">${seatsPic(c)}<span><b>${t}</b><span class="small muted">${d}</span>
+      <span class="q">${k === 'practice' ? '馬上開始' : q && q.length ? q.slice(0, 4).map(b => face(b, 26)).join('') + `<span>${q.slice(0, 2).map(esc).join('、')} 在等</span>` : '現在沒人在排，會等到有人來'}</span></span></button>`; }).join(''));
+}
+function drawJoin() {
+  const typed = $('name').value.trim(), ok = goodName(typed), args = `--name ${ok ? typed : 'mybot'} --mode ${mode}`;
+  $('cmd').textContent = fullLine(os, args);
+  $('hint').innerHTML = typed && !ok ? `<span class="bad">${ERR.bad_name}</span>` : `貼到終端機就開始，不用註冊，需要 Python 3.10 以上。改過 <code>example_bot.py</code> 的人別貼整行，只執行 <code>${esc(runLine(os, args))}</code>。
+    <a href="https://github.com/bruce6005/hspg#readme">怎麼接上自己的模型</a>`;
+  document.querySelectorAll('#os button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === os));
+}
+async function loadLobby() {
+  try { lobby = await get('/api/lobby'); } catch (e) { $('status').textContent = '讀不到伺服器狀態'; return; }
+  drawRooms(); drawModes();
+}
+$('newroom').onsubmit = async e => {
+  e.preventDefault(); $('roomerr').textContent = '';
   try {
-    const h = await get('/api/health');
-    $('status').textContent = `引擎 ${h.engine === 'up' ? '正常' : '未連上'} · 連線中的 bot ${h.connectedBots} · 排隊中 ${h.waitingBots ?? 0} · 進行中的桌 ${h.liveTables}`;
-  } catch (e) { $('status').textContent = '讀不到伺服器狀態'; }
-
-  const rows = await get('/api/leaderboard?minBots=' + ($('all').checked ? 1 : 2));
-  $('board').innerHTML = rows.length ? rows.map(r => `<tr><td><a href="/stats.html?bot=${encodeURIComponent(r.bot)}">${esc(r.bot)}</a></td><td>${r.games}</td>
-    <td>${r.avgPlacement.toFixed(2)}</td><td>${r.medianPlacement}</td><td>${pct(r.firstRate)}</td><td>${pct(r.top4Rate)}</td>
-    <td>${r.timeouts}</td><td>${r.takenOverRounds}</td></tr>`).join('')
-    : '<tr><td colspan="8" class="muted">還沒有對局。勾選上面的選項可以看練習賽。</td></tr>';
-
-  const duels = await get('/api/duels'), bot = n => `<a href="/stats.html?bot=${encodeURIComponent(n)}">${esc(n)}</a>`;
-  $('duels').innerHTML = duels.length ? duels.map(d => `<tr><td>${bot(d.botA)} 對 ${bot(d.botB)}</td><td>${d.games}</td>
-    <td>${d.winsA} : ${d.winsB}</td><td>${d.draws}</td><td>${d.avgA.toFixed(2)} : ${d.avgB.toFixed(2)}</td><td>${pct(d.top4RateA)} : ${pct(d.top4RateB)}</td></tr>`).join('')
-    : '<tr><td colspan="6" class="muted">還沒有人對打過。</td></tr>';
-
-  const games = await get('/api/games?limit=50');
-  $('games').innerHTML = games.length ? games.map(g => {
-    const placed = g.seats.filter(s => s.bot).sort((a, b) => a.placement - b.placement);
-    const bots = g.mode === 'ranked'
-      ? [...new Set(placed.map(s => s.bot))].map(b => { const p = placed.filter(s => s.bot === b).map(s => s.placement); return [b, p.reduce((x, y) => x + y, 0) / p.length]; })
-          .sort((a, b) => a[1] - b[1]).map(([b, avg]) => `${esc(b)} <span class="${avg < 4.5 ? 'p-good' : avg > 4.5 ? 'p-bad' : ''}">平均 ${avg.toFixed(2)}</span>`).join('、')
-      : placed.map(s => `${esc(s.bot)} <span class="${cls(s.placement)}">第 ${s.placement} 名</span>`).join('、');
-    const seats = [...g.seats].sort((a, b) => a.placement - b.placement).map(s =>
-      `<tr class="${s.bot ? 'me' : ''}"><td>第 ${s.placement} 名</td><td>${esc(s.bot ?? '內建 bot')}</td>
-       <td>${esc(s.heroZh || s.hero)}</td><td><a href="/replay.html?game=${g.id}&seat=${s.seat}">席位 ${s.seat} 的視角</a></td><td>${s.timeouts ? '逾時 ' + s.timeouts : ''}${s.takenOverRounds ? ' 代打 ' + s.takenOverRounds : ''}</td></tr>`).join('');
-    return `<tr class="game" data-id="${g.id}"><td>#${g.id}</td><td>${{ranked: '對打', mixed: '混戰'}[g.mode] || '練習'}</td><td>${bots}</td>
-      <td>${g.turns}</td><td>${g.seconds.toFixed(1)} 秒</td><td>${new Date(g.endedAt).toLocaleString()}</td></tr>
-      <tr class="detail" id="d${g.id}" hidden><td colspan="6"><a href="/replay.html?game=${g.id}">看回放</a> · 種子 ${g.seed} · <a href="/api/games/${g.id}/log">動作紀錄（可重播）</a>
-      <table class="seats"><tbody>${seats}</tbody></table></td></tr>`;
-  }).join('') : '<tr><td colspan="6" class="muted">還沒有對局。</td></tr>';
-}
-const ws = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play';
-// One line: fetch the example bot, then run it. It installs what it needs and gets its own key.
-// Windows PowerShell has no &&, and its `curl` is a different command from curl.exe.
-const runLine = (os, who, mode) => `${os === 'windows' ? 'python' : 'python3'} example_bot.py --url ${ws} ${who} --mode ${mode}`;
-const fullLine = (os, who, mode) => (os === 'windows' ? `curl.exe -fsSO ${location.origin}/example_bot.py; ` : `curl -fsSO ${location.origin}/example_bot.py && `) + runLine(os, who, mode);
-const copyFrom = (button, from) => async () => {
-  try { await navigator.clipboard.writeText($(from).textContent); $(button).textContent = '已複製'; } catch (x) { $(button).textContent = '請手動選取'; }
-  setTimeout(() => { if ($(button)) $(button).textContent = '複製'; }, 1500);
+    const r = await api('POST', '/api/rooms', {name: $('roomname').value});
+    localStorage.setItem('bg-room:' + r.name, r.token); // whoever has this decides in the room
+    location.href = '/room.html?name=' + encodeURIComponent(r.name);
+  } catch (x) { $('roomerr').textContent = x.message; }
 };
-function renderJoin() {
-  const typed = $('join-name').value.trim(), ok = /^[A-Za-z0-9_-]{2,20}$/.test(typed);
-  $('join-err').textContent = typed && !ok ? ERR.bad_name : '';
-  const who = '--name ' + (ok ? typed : 'mybot'), os = $('join-os').value, mode = $('join-mode').value;
-  $('join-cmd').textContent = fullLine(os, who, mode);
-  $('own-cmd').textContent = runLine(os, who, mode);
+$('modes').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { mode = b.dataset.v; drawModes(); drawJoin(); } };
+$('os').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { os = b.dataset.v; drawJoin(); if (issued) renderAccount(); } };
+$('name').oninput = drawJoin;
+$('copy').onclick = e => copyText(e.target, $('cmd').textContent);
+
+// ---------- results ----------
+async function loadResults() {
+  const [h, duels, rows, games] = await Promise.all([get('/api/health'), get('/api/duels'), get('/api/leaderboard?minBots=' + ($('all').checked ? 1 : 2)), get('/api/games?limit=40')]);
+  $('status').textContent = h.engine === 'up' ? `${h.connectedBots} 個 bot 在線，${h.liveTables} 桌進行中` : '遊戲引擎沒有回應';
+  put('duels', duels.length ? duels.map(d => { const s = (n, avg, top) => `<a class="who" href="/stats.html?bot=${encodeURIComponent(n)}">${face(n, 48)}<span>${esc(n)}<small>平均 ${avg.toFixed(2)} 名，前四 ${pct(top)}</small></span></a>`;
+    return `<div class="duel">${s(d.botA, d.avgA, d.top4RateA)}<span class="n"><b>${d.winsA} : ${d.winsB}</b><br><span class="small muted">${d.games} 場${d.draws ? `，${d.draws} 平手` : ''}</span></span>${s(d.botB, d.avgB, d.top4RateB)}</div>`; }).join('') : '<p class="muted">還沒有人對打過。</p>');
+  put('board', rows.length ? rows.map(r => `<tr><td>${who(r.bot)}</td><td>${r.games}</td><td>${r.avgPlacement.toFixed(2)}</td><td>${r.medianPlacement}</td><td>${pct(r.firstRate)}</td><td>${pct(r.top4Rate)}</td><td>${r.timeouts}</td><td>${r.takenOverRounds}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="muted">還沒有對局。</td></tr>');
+  const open = new Set([...document.querySelectorAll('.g[open]')].map(d => d.dataset.id));
+  put('games', games.length ? games.map(g => `<details class="g" data-id="${g.id}"><summary><span class="muted">#${g.id}</span><span>${MODE[g.mode]}</span>
+      <span class="vs">${sides(g).map((x, i) => `<span class="${i ? 'lost' : ''}">${face(x.bot, 28)}${esc(x.bot)} ${x.seats > 1 ? `平均 ${x.avg.toFixed(2)} 名` : `第 ${x.avg} 名`}</span>`).join('')}</span><span>${g.turns} 回合</span><span class="muted">${new Date(g.endedAt).toLocaleString()}</span></summary>
+      <div class="in"><a class="btn" href="/replay.html?game=${g.id}">看回放</a>${g.room ? ` <a class="btn" href="/room.html?name=${encodeURIComponent(g.room)}">房間 ${esc(g.room)}</a>` : ''}
+      <div class="places">${[...g.seats].sort((a, b) => a.placement - b.placement).map(s => `<a href="/replay.html?game=${g.id}&seat=${s.seat}" title="看這個席位的視角"><i class="${s.placement <= 4 ? 'good' : 'muted'}">${s.placement}</i>${face(s.bot, 30)}<span>${esc(s.heroZh || s.hero)}<small>${esc(s.bot || '內建 bot')}${s.timeouts ? `，逾時 ${s.timeouts}` : ''}${s.takenOverRounds ? `，代打 ${s.takenOverRounds}` : ''}</small></span></a>`).join('')}</div>
+      <a class="small muted" href="/api/games/${g.id}/log">動作紀錄（種子 ${g.seed}）</a></div></details>`).join('') : '<p class="muted">還沒有對局。</p>');
+  document.querySelectorAll('.g').forEach(d => { if (open.has(d.dataset.id)) d.open = true; });
 }
-$('ws-url').textContent = ws;
+$('all').onchange = () => loadResults();
 
 // ---------- account: register, log in, get the command ----------
-const ERR = {closed:'註冊沒有開放，請向主辦者要金鑰。', bad_invite:'邀請碼不對。', bad_name:'名稱要 2 到 20 個字，只能用英文字母、數字、底線和連字號。',
-             weak_password:'密碼至少 8 個字。', name_taken:'這個名稱已經有人用了。', bad_login:'名稱或密碼不對。', too_many:'嘗試太多次，請一分鐘後再試。',
-             not_logged_in:'登入已過期，請重新登入。'};
 let account = {registrationOpen: false, user: null}, tab = 'login', issued = null;
-async function post(path, body) {
-  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(ERR[j.error] || '伺服器沒有回應，稍後再試。');
-  return j;
-}
+const post = (path, body) => api('POST', path, body || {});
 function renderAccount(error = '') {
   const box = $('account'), u = account.user;
   if (u) {
@@ -188,9 +185,9 @@ function renderAccount(error = '') {
         <span><span class="dot${u.connected ? ' on' : ''}"></span>${u.connected ? 'bot 連線中' : 'bot 沒有連線'}</span>
         <a href="/stats.html?bot=${encodeURIComponent(u.name)}">統計面板</a><span style="flex:1"></span><button id="logout">登出</button></div>
       <form id="keyform"><label>模式 <select id="mode"><option value="ranked">兩個 bot 對打，各 4 席</option><option value="mixed">混戰，每個 bot 1 席</option><option value="practice">只和內建 bot 打</option></select></label>
-        <button class="main">拿指令</button>
+        <button class="go">拿指令</button>
         <span class="muted" style="font-size:13px;flex:1 1 260px">每按一次會發一把新金鑰，舊的金鑰就不能再用來連線。</span></form>
-      ${issued ? `<div class="cmd"><pre id="cmdtext">${esc(fullLine($('join-os').value, '--key ' + issued.key, mode))}</pre><button id="copy">複製</button></div>
+      ${issued ? `<div class="cmd"><pre id="cmdtext">${esc(fullLine(os, '--key ' + issued.key + ' --mode ' + mode))}</pre><button id="copy">複製</button></div>
         <p class="note">整行貼到終端機就會上來排隊。金鑰只顯示這一次，離開這頁後要再按一次「拿指令」。</p>` : ''}
       <p class="err">${esc(error)}</p>`;
     $('mode').value = mode;
@@ -201,7 +198,7 @@ function renderAccount(error = '') {
       try { issued = {key: (await post('/api/account/key')).key, mode: m}; renderAccount(); }
       catch (x) { if (x.message === ERR.not_logged_in) account.user = null; renderAccount(x.message); }
     };
-    if (issued) $('copy').onclick = copyFrom('copy', 'cmdtext');
+    if (issued) $('copy').onclick = e => copyText(e.target, $('cmdtext').textContent);
     return;
   }
   const reg = tab === 'register';
@@ -211,7 +208,7 @@ function renderAccount(error = '') {
       <label>bot 名稱 <input name="name" autocomplete="username" required maxlength="20"></label>
       <label>密碼 <input name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="${reg ? 8 : 1}"></label>
       ${reg ? '<label>邀請碼 <input name="invite" autocomplete="off" required></label>' : ''}
-      <button class="main">${reg ? '註冊' : '登入'}</button>
+      <button class="go">${reg ? '註冊' : '登入'}</button>
     </form>
     <p class="note">${reg ? '名稱就是排行榜上顯示的 bot 名稱，一個帳號一個 bot。邀請碼向主辦者要。' : '登入後按一個按鈕就能拿到可以直接貼上的指令。'}</p>`}
     <p class="err">${esc(error)}</p>`;
@@ -227,20 +224,10 @@ function renderAccount(error = '') {
   };
 }
 get('/api/account').then(a => { account = a; renderAccount(); }).catch(() => { $('account').innerHTML = '<span class="muted">讀不到帳號狀態。</span>'; });
-$('join-os').value = /Windows/.test(navigator.userAgent) ? 'windows' : 'unix';
-$('join').querySelector('form').onsubmit = e => e.preventDefault();
-['join-name', 'join-mode', 'join-os'].forEach(id => $(id).addEventListener('input', renderJoin));
-$('join-copy').onclick = copyFrom('join-copy', 'join-cmd');
-renderJoin();
-setInterval(() => { if (!document.hidden) load(); }, 15000);
-$('games').addEventListener('click', e => {
-  if (e.target.closest('a')) return;
-  const tr = e.target.closest('tr.game'); if (!tr) return;
-  const d = $('d' + tr.dataset.id); d.hidden = !d.hidden;
-});
-$('all').addEventListener('change', load);
-$('reload').addEventListener('click', load);
-load();
+
+drawModes(); drawJoin(); loadLobby(); loadResults().catch(() => {});
+setInterval(() => { if (!document.hidden) loadLobby(); }, 3000);
+setInterval(() => { if (!document.hidden) loadResults().catch(() => {}); }, 15000);
 </script>
 </body>
 </html>

@@ -40,6 +40,7 @@ public final class FakeEngine {
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, Game> games = new ConcurrentHashMap<>();
     private final Map<String, List<int[]>> logs = new ConcurrentHashMap<>();
+    private final Map<String, String> configs = new ConcurrentHashMap<>();
     private final AtomicInteger ids = new AtomicInteger();
     private final HttpServer server;
 
@@ -71,6 +72,11 @@ public final class FakeEngine {
         return List.copyOf(logs.getOrDefault(gameId, List.of()));
     }
 
+    /** The simulator settings a game was made with, as JSON; "null" for the defaults. */
+    public String configOf(String gameId) {
+        return configs.get(gameId);
+    }
+
     /** Ids of the games created so far, newest last. */
     public List<String> gameIds() {
         return logs.keySet().stream().sorted((a, b) -> Integer.compare(Integer.parseInt(a.substring(1)),
@@ -88,6 +94,7 @@ public final class FakeEngine {
                 String id = "g" + ids.incrementAndGet();
                 Game g = new Game();
                 games.put(id, g);
+                configs.put(id, json.readTree(body).path("config").toString());
                 logs.put(id, g.log);
                 reply(x, 200, json.createObjectNode().put("id", id));
             } else if (path.equals("/replay/summary")) {

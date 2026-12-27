@@ -18,6 +18,7 @@ import com.bgarena.modules.auth.model.Bot;
 import com.bgarena.modules.auth.repository.BotRepository;
 import com.bgarena.modules.engine.service.EngineClient;
 import com.bgarena.modules.record.dto.Dtos.BotGame;
+import com.bgarena.modules.record.dto.Dtos.BotRow;
 import com.bgarena.modules.record.dto.Dtos.DuelRow;
 import com.bgarena.modules.record.dto.Dtos.GameRow;
 import com.bgarena.modules.record.dto.Dtos.LeaderboardRow;
@@ -95,14 +96,16 @@ public class RecordService {
     }
 
     private static String seedAndLog(GameRecord g) {
-        return "{\"seed\":" + g.getSeed() + ",\"log\":" + g.getActionLog() + "}";
+        return "{\"seed\":" + g.getSeed() + ",\"log\":" + g.getActionLog()
+                + (g.getConfig() == null ? "" : ",\"config\":" + g.getConfig()) + "}";
     }
 
     @Transactional
     public long save(String tableId, String mode, long seed, Instant startedAt, Instant endedAt, int turns,
-            String actionLog, List<SeatResult> results) {
+            String actionLog, String room, String config, List<SeatResult> results) {
         int botSeats = (int) results.stream().filter(r -> r.bot() != null).count();
-        GameRecord g = new GameRecord(tableId, mode, seed, startedAt, endedAt, turns, botSeats, actionLog);
+        GameRecord g = new GameRecord(tableId, mode, seed, startedAt, endedAt, turns, botSeats, actionLog, room,
+                config);
         Map<String, Bot> byName = new HashMap<>();
         for (Bot b : bots.findByNameIn(results.stream().map(SeatResult::bot).filter(n -> n != null).toList())) {
             byName.put(b.getName(), b);
@@ -187,6 +190,15 @@ public class RecordService {
     }
 
     @Transactional(readOnly = true)
+    public List<GameRow> ofRoom(String room, int limit) {
+        return games.findByRoomOrderByIdDesc(room, PageRequest.of(0, limit)).stream().map(RecordService::toRow).toList();
+    }
+
+    public List<BotRow> bots() {
+        return seats.countGamesByBot().stream().map(r -> new BotRow((String) r[0], (Long) r[1])).toList();
+    }
+
+    @Transactional(readOnly = true)
     public Optional<GameRow> game(long id) {
         return games.findById(id).map(RecordService::toRow);
     }
@@ -201,6 +213,6 @@ public class RecordService {
                 s.getHero(), s.getHeroZh(), s.getTimeouts(), s.getTakenOverRounds())).toList();
         return new GameRow(g.getId(), g.getTableId(), g.getMode(), g.getSeed(), g.getStartedAt(), g.getEndedAt(),
                 Duration.between(g.getStartedAt(), g.getEndedAt()).toMillis() / 1000.0, g.getTurns(), g.getBotSeats(),
-                rows);
+                g.getRoom(), rows);
     }
 }

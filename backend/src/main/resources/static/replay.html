@@ -4,104 +4,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BG Arena 對戰回放</title>
+<link rel="stylesheet" href="/arena.css">
 <style>
-  /* Broadcast look: near-black chrome, a felt table for the cards, one gold accent,
-     blue for this seat and coral for the opponent. Square corners, slanted tabs, condensed numerals. */
-  :root {
-    --bg:#090c11; --panel:#10151d; --panel2:#18202b; --line:#263142; --fg:#eef1f5; --muted:#8c98a8;
-    --gold:#f5b83d; --accent:#f5b83d; --good:#3ecf8e; --bad:#ff5a5f; --mine:#3b9bff; --theirs:#ff6a4d;
-    --felt1:#17463c; --felt2:#0e2c26; --feltline:#23604f;
-    --num:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
-    --cw: clamp(58px, calc((100vw - 440px) / 7.9), 104px);
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, "Microsoft JhengHei", sans-serif;
-         background-image:linear-gradient(180deg, #0d1219 0, var(--bg) 320px); background-repeat:no-repeat; }
-  a { color:var(--gold); text-underline-offset:3px; }
-  button, select { font:inherit; color:var(--fg); background:var(--panel2); border:1px solid var(--line); border-radius:2px; padding:5px 10px; cursor:pointer; }
-  button:hover, select:hover { border-color:var(--gold); }
-  button:focus-visible, select:focus-visible, [tabindex]:focus-visible, input:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
-  header { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:9px 18px; background:#05070a; border-bottom:2px solid var(--gold); }
-  header h1 { font:700 19px/1 var(--num); letter-spacing:.06em; margin:0; text-transform:uppercase; font-stretch:condensed; }
-  header h1 span { color:#111; background:var(--gold); padding:3px 12px 3px 8px; margin-left:8px; font-size:13px; letter-spacing:.12em; clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%); }
-  header .grow { flex:1; }
-  .muted { color:var(--muted); }
+  :root { --mine:#5aa0dd; --theirs:#e2805a; --felt1:#2c5747; --feltline:#3f6e5c; --num:var(--sans); --cw: clamp(58px, calc((100vw - 440px) / 7.9), 104px); }
+  .bar2 { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:12px 18px 0; max-width:1440px; margin:0 auto; }
+  .bar2 .races { display:flex; gap:7px; }
   .layout { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:14px; padding:14px 18px 24px; max-width:1440px; margin:0 auto; }
   @media (max-width: 900px) { .layout { grid-template-columns:1fr; } :root { --cw: clamp(40px, calc((100vw - 70px) / 7.6), 96px); } }
-  .panel { background:var(--panel); border:1px solid var(--line); border-top:2px solid #334156; padding:12px 14px; }
-  .panel h2 { display:inline-block; font:700 12px/1 var(--num); letter-spacing:.14em; color:#111; background:var(--gold); margin:-12px 0 10px -14px; padding:5px 18px 5px 14px;
-              clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .panel h2 { font-size:15px; margin:0 0 8px; }
 
   /* score bug: this seat on the left, the opponent on the right, the round in the middle */
-  #bug { display:grid; grid-template-columns:1fr auto 1fr; align-items:stretch; background:#05070a; border:1px solid var(--line); margin-bottom:10px; }
+  #bug { display:grid; grid-template-columns:1fr auto 1fr; align-items:stretch; background:#14110f; border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
   #bug .p { display:flex; align-items:center; gap:10px; padding:7px 12px; min-width:0; }
-  #bug .p.me { border-left:5px solid var(--mine); }
-  #bug .p.opp { border-right:5px solid var(--theirs); flex-direction:row-reverse; text-align:right; }
+  #bug .p.me .nm { color:var(--mine); }
+  #bug .p.opp .nm { color:var(--theirs); }
+  #bug .p.opp { flex-direction:row-reverse; text-align:right; }
   #bug .p .nm { flex:1; min-width:0; font-weight:700; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #bug .p .nm small { display:block; font-weight:400; font-size:11px; color:var(--muted); letter-spacing:.06em; }
+  #bug .p .nm small { display:block; font-weight:400; font-size:11px; color:var(--muted);  }
   #bug .p .hpn { font:700 26px/1 var(--num); font-variant-numeric:tabular-nums; }
   #bug .p .hpn small { font-size:13px; color:var(--muted); font-weight:600; }
-  #bug .mid { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px 26px; background:var(--gold); color:#111;
-              clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%); }
-  #bug .mid b { font:700 24px/1 var(--num); } #bug .mid span { font:700 11px/1.3 var(--num); letter-spacing:.16em; }
+  #bug .mid { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px 26px; }
+  #bug .mid b { font:700 24px/1 var(--num); } #bug .mid span { font:700 11px/1.3 var(--num);  }
   #bug .thumb { width:38px; height:38px; flex-basis:38px; border-radius:2px; }
 
   /* turn strip */
   #turns { display:flex; flex-wrap:wrap; gap:3px; margin-bottom:10px; }
-  #turns button { padding:4px 0; min-width:34px; font:700 13px/1.2 var(--num); border-radius:0; background:#0b0f15; border:1px solid var(--line); border-bottom:3px solid #2b3545; color:var(--muted); }
-  #turns button.win { border-bottom-color:var(--good); } #turns button.loss { border-bottom-color:var(--bad); } #turns button.tie { border-bottom-color:#7b8796; }
+  #turns button { padding:4px 0; min-width:34px; font:700 13px/1.2 var(--num); border-radius:0; background:#14110f; border:1px solid var(--line); border-bottom:3px solid #4b4238; color:var(--muted); }
+  #turns button.win { border-bottom-color:var(--good); } #turns button.loss { border-bottom-color:var(--bad); } #turns button.tie { border-bottom-color:#8d8171; }
   #turns button.on { background:var(--gold); color:#111; border-color:var(--gold); }
 
   /* controls */
   #controls { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin:12px 0 0; padding-top:10px; border-top:1px solid var(--line); }
-  #controls button { background:#0b0f15; min-width:38px; }
+  #controls button { background:#14110f; min-width:38px; }
   #play { min-width:92px !important; font-weight:700; background:var(--gold) !important; color:#111; border-color:var(--gold); }
   #scrub { flex:1 1 160px; accent-color:var(--gold); margin:0 8px; }
 
   /* caption: what is happening right now */
-  #banner { display:flex; align-items:center; gap:10px; min-height:42px; font-size:16px; font-weight:700; margin-bottom:8px; padding:4px 12px; background:linear-gradient(90deg, #18202b, transparent 85%); border-left:4px solid var(--gold); }
-  #banner .sub { font:600 12px/1 var(--num); letter-spacing:.1em; color:var(--muted); margin-left:auto; }
+  #banner { display:flex; align-items:center; gap:10px; min-height:42px; font-size:16px; font-weight:700; margin-bottom:8px; padding:4px 12px; }
+  #banner .sub { font:600 12px/1 var(--num);  color:var(--muted); margin-left:auto; }
   .stats { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
-  .stats span { background:#0b0f15; border:1px solid var(--line); padding:3px 10px; font-size:12px; color:var(--muted); }
+  .stats span { background:#14110f; border:1px solid var(--line); padding:3px 10px; font-size:12px; color:var(--muted); }
   .stats b { color:var(--gold); font:700 15px/1 var(--num); margin:0 2px; }
 
   /* the table: felt mats */
   .zone { margin:0 0 8px; }
-  .zone > .label { display:inline-block; font:700 11px/1 var(--num); letter-spacing:.14em; color:var(--fg); background:#0b0f15; border:1px solid var(--feltline); border-bottom:0; padding:4px 12px; }
+  .zone > .label { display:inline-block; font:700 11px/1 var(--num);  color:var(--fg); background:#14110f; border:1px solid var(--feltline); border-bottom:0; padding:4px 12px; }
+  .zone > .label { border-radius:6px 6px 0 0; }
   .row { display:flex; gap:9px; min-height:calc(var(--cw) * 1.5 + 30px); align-items:flex-start; flex-wrap:nowrap; padding:16px 14px 18px;
-         background:radial-gradient(130% 150% at 50% 0%, var(--felt1) 0%, var(--felt2) 62%, #0a211c 100%); border:1px solid var(--feltline);
+         background:radial-gradient(130% 150% at 50% 0%, var(--felt1) 0%, var(--felt2) 90%); border:1px solid var(--feltline);
          box-shadow:inset 0 0 0 1px rgba(255,255,255,.03), inset 0 0 70px rgba(0,0,0,.4); }
   .row.center { justify-content:center; }
   #zones .row { flex-wrap:wrap; row-gap:18px; }
   .zone.shop .row, .zone.pending .row { background:radial-gradient(130% 150% at 50% 0%, #3a2c16 0%, #231a0d 62%, #18120a 100%); border-color:#5b4520; }
   .zone.shop > .label, .zone.pending > .label { border-color:#5b4520; }
   .zone.board .row { border-bottom:3px solid var(--mine); }
-  .zone.hand .row { background:#0b0f15; border-color:var(--line); box-shadow:none; min-height:calc(var(--cw) * 1.5 + 20px); }
+  .zone.hand .row { background:#14110f; border-color:var(--line); box-shadow:none; min-height:calc(var(--cw) * 1.5 + 20px); }
   .zone.hand > .label { border-color:var(--line); }
   .row .none { color:rgba(255,255,255,.38); font-size:13px; align-self:center; }
 
   /* card */
-  .card { position:relative; flex:0 0 var(--cw); width:var(--cw); border:1px solid #47556a; border-radius:4px; background:#0e131b;
+  .card { position:relative; flex:0 0 var(--cw); width:var(--cw); border:1px solid #5b4f41; border-radius:4px; background:#1d1916;
           box-shadow:0 2px 0 #04060a, 0 7px 14px rgba(0,0,0,.5); transition:transform .28s ease, opacity .3s ease, box-shadow .2s; }
-  .card .art { position:relative; height:calc(var(--cw) * 1.04); border-radius:3px 3px 0 0; overflow:hidden; background:linear-gradient(160deg,#27313f,#151b24); }
+  .card .art { position:relative; height:calc(var(--cw) * 1.04); border-radius:3px 3px 0 0; overflow:hidden; background:#2b2520; }
   /* Some source pictures carry white side margins; zooming in crops them away. */
   .card .art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.36); transform-origin:50% 34%; z-index:1; }
   .card .art .alt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; font-size:11px; color:var(--muted); }
   .card .name { font-size:11px; font-weight:600; line-height:1.25; padding:4px 4px 15px; text-align:center; height:calc(var(--cw) * .46); overflow:hidden;
-                background:linear-gradient(#1b2431,#111722); border-top:2px solid #47556a; border-radius:0 0 3px 3px; }
+                background:#1d1916; border-top:2px solid #5b4f41; border-radius:0 0 3px 3px; }
   .card .atk, .card .hp, .card .tier, .card .price { position:absolute; min-width:23px; height:21px; padding:0 4px; font:700 14px/1 var(--num); z-index:2;
-          display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; box-shadow:0 0 0 2px #0a0d12; }
+          display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; box-shadow:0 0 0 2px #14110f; }
   .card .atk { left:-5px; bottom:-6px; background:var(--gold); color:#171000; clip-path:polygon(0 0,100% 0,calc(100% - 5px) 100%,0 100%); padding-right:8px; box-shadow:none; }
   .card .hp { right:-5px; bottom:-6px; background:#e23b3b; color:#fff; clip-path:polygon(5px 0,100% 0,100% 100%,0 100%); padding-left:8px; box-shadow:none; }
-  .card .tier { left:-1px; top:-1px; background:#0a0d12; color:var(--gold); font-size:11px; height:17px; min-width:0; box-shadow:none; border-radius:3px 0 3px 0; }
+  .card .tier { left:-1px; top:-1px; background:#14110f; color:var(--gold); font-size:11px; height:17px; min-width:0; box-shadow:none; border-radius:3px 0 3px 0; }
   .card .price { right:-6px; top:-7px; background:var(--gold); color:#171000; border-radius:50%; min-width:22px; height:22px; font-size:13px; }
   .card .kws { position:absolute; left:2px; right:2px; top:calc(var(--cw) * 1.04 - 17px); display:flex; gap:2px; justify-content:center; z-index:2; }
-  .card .kws span { font-size:10px; line-height:14px; padding:0 3px; background:rgba(5,7,10,.88); color:#eef1f5; border:1px solid #47556a; }
+  .card .kws span { font-size:10px; line-height:14px; padding:0 3px; background:rgba(5,7,10,.88); color:#eef1f5; border:1px solid #5b4f41; }
   .noart .card .art { display:none; }
   .noart .card .kws { position:static; margin-top:16px; min-height:14px; }
   .noart .card .name { height:auto; min-height:44px; font-size:12px; border-top:0; }
   .noart .row { min-height:110px; }
-  .card.golden { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 14px rgba(245,184,61,.45), 0 7px 14px rgba(0,0,0,.5); }
+  .card.golden { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 14px rgba(220,169,75,.45), 0 7px 14px rgba(0,0,0,.5); }
   .card.golden .name { border-top-color:var(--gold); }
   .card.taunt { border:3px solid #c3ccd8; }
   .card.shield { outline:2px solid #ffe27a; outline-offset:2px; }
@@ -110,8 +93,8 @@
   .card.pick { z-index:3; transform:translateY(-9px) scale(1.06); }
   .card.pick.buy, .card.pick.choose, .card.pick.play { border-color:var(--good); box-shadow:0 0 0 3px var(--good), 0 10px 20px rgba(0,0,0,.6); }
   .card.pick.sell { border-color:var(--bad); box-shadow:0 0 0 3px var(--bad), 0 10px 20px rgba(0,0,0,.6); }
-  .card .tag { position:absolute; left:50%; top:-14px; transform:translateX(-50%); padding:2px 12px; font:700 12px/1.3 var(--num); letter-spacing:.1em; white-space:nowrap; z-index:4;
-               clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%); }
+  .card .tag { position:absolute; left:50%; top:-14px; transform:translateX(-50%); padding:2px 12px; font:700 12px/1.3 var(--num);  white-space:nowrap; z-index:4;
+               border-radius:4px; }
   .card.pick.buy .tag, .card.pick.choose .tag, .card.pick.play .tag { background:var(--good); color:#04200f; }
   .card.pick.sell .tag { background:var(--bad); color:#2a0406; }
   .card.spawn { animation:spawn .4s ease; }
@@ -135,20 +118,20 @@
   #combat .side { display:none; }
   #rowopp { border-top:3px solid var(--theirs); border-bottom:0; }
   #rowme { border-bottom:3px solid var(--mine); border-top:0; }
-  #combat .gap { height:46px; display:flex; align-items:center; justify-content:center; background:#0a211c; border-left:1px solid var(--feltline); border-right:1px solid var(--feltline);
+  #combat .gap { height:46px; display:flex; align-items:center; justify-content:center; background:var(--felt2); border-left:1px solid var(--feltline); border-right:1px solid var(--feltline);
                  background-image:linear-gradient(90deg, transparent, rgba(255,255,255,.16) 20%, rgba(255,255,255,.16) 80%, transparent); background-size:100% 1px; background-position:center; background-repeat:no-repeat; }
   #fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:7; }
   #fx line { stroke-width:5; stroke-linecap:round; stroke-dasharray:1000; stroke-dashoffset:1000; animation:shoot .35s ease-out forwards; filter:drop-shadow(0 0 4px rgba(0,0,0,.9)); }
   #fx text { font:800 15px var(--num); fill:#fff; paint-order:stroke; stroke:#000; stroke-width:3px; }
   @keyframes shoot { to { stroke-dashoffset:0; } }
-  #outcome { padding:5px 30px; font:700 18px/1.3 var(--num); letter-spacing:.06em; background:#05070a; color:var(--fg); white-space:nowrap; clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%); }
+  #outcome { padding:5px 30px; font:700 18px/1.3 var(--num);  background:#14110f; color:var(--fg); white-space:nowrap; border-radius:6px; }
   #outcome.win { background:var(--good); color:#04200f; } #outcome.loss { background:var(--bad); color:#2a0406; }
-  #clog { font:12px/1.5 ui-monospace, Consolas, monospace; color:var(--muted); min-height:54px; max-height:92px; overflow:auto; margin-top:8px; white-space:pre-wrap; padding:6px 10px; background:#0b0f15; border:1px solid var(--line); }
+  #clog { font:12px/1.5 ui-monospace, Consolas, monospace; color:var(--muted); min-height:54px; max-height:92px; overflow:auto; margin-top:8px; white-space:pre-wrap; padding:6px 10px; background:#14110f; border:1px solid var(--line); }
 
   /* standings */
-  .thumb { width:28px; height:28px; border-radius:2px; object-fit:cover; object-position:50% 20%; background:#232c3a; flex:0 0 28px; border:1px solid #47556a; }
+  .thumb { width:28px; height:28px; border-radius:2px; object-fit:cover; object-position:50% 20%; background:#3a332b; flex:0 0 28px; border:1px solid #5b4f41; }
   span.thumb { display:inline-block; }
-  #lobby .seat { display:grid; grid-template-columns:18px 28px minmax(0,1fr) 44px; gap:0 8px; align-items:center; padding:5px 6px; cursor:pointer; border-left:3px solid transparent; border-bottom:1px solid #1a222e; }
+  #lobby .seat { display:grid; grid-template-columns:18px 28px minmax(0,1fr) 44px; gap:0 8px; align-items:center; padding:5px 6px; cursor:pointer; border-left:3px solid transparent; border-bottom:1px solid #2f2922; }
   #lobby .seat:hover { background:var(--panel2); }
   #lobby .seat.on { border-left-color:var(--mine); background:var(--panel2); }
   #lobby .seat.vs { border-left-color:var(--theirs); }
@@ -156,17 +139,17 @@
   #lobby .rk { font:700 14px/1 var(--num); color:var(--muted); text-align:center; }
   #lobby .who { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   #lobby .who small { color:var(--muted); font-weight:400; }
-  #lobby .who .tagvs { font:700 10px/1 var(--num); letter-spacing:.1em; background:var(--theirs); color:#2a0703; padding:1px 5px; margin-left:4px; }
-  #lobby .bar { grid-column:3; height:4px; background:#232c3a; margin-top:3px; }
+  #lobby .who .tagvs { font:700 10px/1 var(--num);  background:var(--theirs); color:#2a0703; padding:1px 5px; margin-left:4px; }
+  #lobby .bar { grid-column:3; height:4px; background:#3a332b; margin-top:3px; }
   #lobby .bar i { display:block; height:100%; background:var(--good); }
   #lobby .bar i.low { background:var(--bad); } #lobby .bar i.mid { background:var(--gold); }
   #lobby .hp { grid-row:1 / span 2; grid-column:4; font:700 18px/1 var(--num); text-align:right; font-variant-numeric:tabular-nums; }
-  #lobby .hp small { display:block; font-size:10px; font-weight:600; color:var(--muted); letter-spacing:.06em; margin-top:2px; }
+  #lobby .hp small { display:block; font-size:10px; font-weight:600; color:var(--muted);  margin-top:2px; }
   #actions { list-style:none; margin:0; padding:0; max-height:44vh; overflow:auto; }
-  #actions li { display:flex; align-items:center; gap:8px; padding:5px 6px; cursor:pointer; border-left:3px solid #2b3545; border-bottom:1px solid #1a222e; }
+  #actions li { display:flex; align-items:center; gap:8px; padding:5px 6px; cursor:pointer; border-left:3px solid #4b4238; border-bottom:1px solid #2f2922; }
   #actions li:hover { background:var(--panel2); }
   #actions li.buy { border-left-color:var(--good); } #actions li.sell { border-left-color:var(--bad); }
-  #actions li.on { background:#1f2a38; box-shadow:inset 0 0 0 1px var(--gold); }
+  #actions li.on { background:#362f27; box-shadow:inset 0 0 0 1px var(--gold); }
   #actions li .t { flex:1; min-width:0; font-weight:600; }
   #actions li .t small { display:block; color:var(--muted); font-size:11px; font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #msg { padding:40px 16px; text-align:center; color:var(--muted); }
@@ -174,16 +157,15 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>BG Arena<span>對戰回放</span></h1>
+<header class="top"></header>
+<div class="bar2">
   <select id="gamesel" aria-label="選擇對局"></select>
   <span class="muted" id="gameinfo"></span>
-  <span class="grow"></span>
+  <span class="races" id="races" title="這一場的種族"></span>
+  <span style="flex:1"></span>
   <label class="muted"><input type="checkbox" id="art"> 顯示卡圖</label>
   <button id="share" title="複製這個畫面的連結">複製連結</button>
-  <a href="/stats.html">統計</a>
-  <a href="/">戰績頁</a>
-</header>
+</div>
 
 <div id="msg">讀取中…</div>
 
@@ -206,8 +188,8 @@
         <div class="row center" id="rowme"></div>
         <div class="side" style="margin-top:8px"><span class="thumb" id="methumb"></span><b id="mename"></b><span>這個席位</span></div>
         <svg id="fx" aria-hidden="true"><defs>
-          <marker id="headmine" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b9bff"/></marker>
-          <marker id="headtheirs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff6a4d"/></marker>
+          <marker id="headmine" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5aa0dd"/></marker>
+          <marker id="headtheirs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e2805a"/></marker>
         </defs><g id="fxg"></g></svg>
         <div id="clog"></div>
       </div>
@@ -239,11 +221,9 @@
 <p class="foot">藍色箭頭是這個席位的隨從出手，紅色箭頭是對手出手。卡牌名稱和文字來自模擬器（簡體中文）。卡圖由瀏覽器直接向 HearthstoneJSON 讀取，
 版權屬於 Blizzard Entertainment，本站不儲存卡圖；取消勾選「顯示卡圖」就只顯示文字。</p>
 
+<script src="/arena.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plain = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/\[x\]/g, '').replace(/\s+/g, ' ').trim();
-const ART = 'https://art.hearthstonejson.com/v1/256x/';
 const KW = {TAUNT:'嘲諷', DIVINE_SHIELD:'聖盾', WINDFURY:'風怒', REBORN:'復生', VENOMOUS:'劇毒', POISONOUS:'劇毒', STEALTH:'潛行', MAGNETIC:'磁力'};
 const RACE = {BEAST:'野獸', DEMON:'惡魔', DRAGON:'龍', ELEMENTAL:'元素', MECHANICAL:'機械', MURLOC:'魚人', NAGA:'納迦', PIRATE:'海盜', QUILBOAR:'野豬人', UNDEAD:'不死', ABERRATION:'畸變', ALL:'全種族'};
 const VERB = {Buy:'買進', Sell:'賣出', Play:'打出', Magnetize:'磁力合體', Choose:'選擇', Activate:'啟動', Move:'移動', HeroPower:'英雄技能',
@@ -260,11 +240,6 @@ let pos = 0, token = 0, playing = false, timer = null, speed = 1;
 let fullHealth = 40;  // the most health plus armour any seat had: the full width of a health bar
 let art = localStorage.getItem('bg-art') !== '0';
 
-async function get(path) {
-  const r = await fetch(path);
-  if (!r.ok) { const e = new Error(path + ' ' + r.status); e.status = r.status; throw e; }
-  return r.json();
-}
 const seatRow = s => G.seats.find(x => x.seat === s) || {};
 const seatName = s => s == null ? '殘影' : (seatRow(s).bot || `內建 bot ${s}`);
 const cardName = m => { const c = R.cards[m.id] || {}; return c.zh || c.name || m.id; };
@@ -464,7 +439,7 @@ function renderBug(k) {
       <span class="nm">${esc(seatName(seat))}<small>${esc(label)}${row.heroZh ? ' · ' + esc(row.heroZh) : ''}</small></span><span class="hpn">${hp}</span></div>`;
   };
   $('bug').innerHTML = side(R.seat, 'me', '這個席位') +
-    `<div class="mid"><b>${t.turn === 0 ? '選角' : t.turn}</b><span>${t.turn === 0 ? 'PICK' : fighting ? '戰鬥' : '招募'}</span></div>` +
+    `<div class="mid"><b>${t.turn === 0 ? '選角' : t.turn}</b><span>${t.turn === 0 ? '英雄' : fighting ? '戰鬥' : '招募'}</span></div>` +
     (t.combat ? side(t.combat.opponent, 'opp', '本回合對手') : '<div class="p opp"><span class="nm"><small>這回合沒有戰鬥</small></span></div>');
 }
 function renderActions(k) {
@@ -548,6 +523,7 @@ async function loadSeat(seat, turn) {
   } catch (e) {
     return fail(e.status === 409 ? '這場對局是舊規則版本打的，現在的模擬器重播不出來。' : '讀不到這場對局的回放，稍後再試。');
   }
+  $('races').innerHTML = (R.races || []).map(r => tribe(r, 30)).join('');
   buildTicks();
   fullHealth = Math.max(30, ...R.turns.flatMap(t => (t.lobby || []).map(r => r.health + (r.armor || 0))));
   if (!ticks.length) return fail('這個席位沒有任何紀錄。');
@@ -559,7 +535,7 @@ async function loadSeat(seat, turn) {
 async function loadGame(id, seat, turn) {
   try { G = await get('/api/games/' + id); } catch (e) { return fail(`找不到第 ${id} 場對局。`); }
   const bots = G.seats.filter(s => s.bot).sort((a, b) => a.placement - b.placement);
-  $('gameinfo').textContent = `${{ranked: '對打', mixed: '混戰'}[G.mode] || '練習'} · ${G.turns} 回合 · ${new Date(G.endedAt).toLocaleString()}`;
+  $('gameinfo').textContent = `${MODE[G.mode]}${G.room ? ' ' + G.room : ''} · ${G.turns} 回合 · ${new Date(G.endedAt).toLocaleString()}`;
   if ([...$('gamesel').options].some(o => +o.value === G.id)) $('gamesel').value = G.id;
   if (seat == null || !(seat >= 0 && seat < 8)) seat = (bots[0] || [...G.seats].sort((a, b) => a.placement - b.placement)[0]).seat;
   await loadSeat(seat, turn);
@@ -572,8 +548,8 @@ async function init() {
   if (!games.length) return fail('還沒有任何對局。讓 bot 上來打一場之後，這裡就會出現最新的一場。');
   const wanted = q.get('game');
   $('gamesel').innerHTML = games.map(g => {
-    const bots = g.seats.filter(s => s.bot).sort((a, b) => a.placement - b.placement).map(s => `${s.bot} 第${s.placement}名`).join('、');
-    return `<option value="${g.id}">#${g.id} ${{ranked: '對打', mixed: '混戰'}[g.mode] || '練習'}　${esc(bots)}</option>`;
+    const bots = sides(g).map(x => `${x.bot} ${x.seats > 1 ? '平均 ' + x.avg.toFixed(2) : '第 ' + x.avg} 名`).join('、');
+    return `<option value="${g.id}">#${g.id} ${MODE[g.mode]}　${esc(bots)}</option>`;
   }).join('');
   if (wanted && !games.some(g => String(g.id) === wanted)) $('gamesel').insertAdjacentHTML('afterbegin', `<option value="${esc(wanted)}">#${esc(wanted)}</option>`);
   const num = v => v == null || v === '' ? null : +v;

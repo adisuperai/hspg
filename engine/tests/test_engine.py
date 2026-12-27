@@ -25,6 +25,43 @@ def test_full_game_and_replay_is_deterministic():
     assert again["over"] and again["placements"] == end["placements"]
 
 
+def test_settings_are_followed_and_needed_for_the_replay():
+    config = {"lobby_types": ["MURLOC", "DEMON", "UNDEAD", "PIRATE", "BEAST"], "hero_choices": 4,
+              "lesser_trinket_turn": 6, "greater_trinket_turn": 9}
+    gid = c.post("/games", json={"seed": 42, "config": config}).json()["id"]
+    view = c.get(f"/games/{gid}/seats/0").json()["view"]
+    assert set(view["lobby_races"]) == set(config["lobby_types"])
+    assert len(view["me"]["pending"]["options"]) == 4
+    end = play_all_bots(gid)
+    log = c.get(f"/games/{gid}/log").json()["log"]
+    again = c.post("/replay", json={"seed": 42, "log": log, "config": config}).json()
+    assert again["over"] and again["placements"] == end["placements"]
+    seat = c.post("/replay/seats/0", json={"seed": 42, "log": log, "config": config}).json()
+    assert set(seat["races"]) == set(config["lobby_types"])
+    options = [s["card"] for t in seat["turns"] for s in t["steps"] if s["kind"] == "Choose" and s["card"]]
+    assert any(seat["cards"][o["id"]]["kind"].startswith("trinket") for o in options)
+    assert c.post("/replay/summary", json={"seed": 42, "log": log, "config": config}).json()["placements"] == end["placements"]
+
+
+def test_a_game_can_have_any_number_of_tribes():
+    every = ["BEAST", "DEMON", "DRAGON", "ELEMENTAL", "MECHANICAL", "MURLOC", "PIRATE", "QUILBOAR", "UNDEAD", "ABERRATION"]
+    for tribes in (["QUILBOAR"], ["DEMON", "MURLOC"], every):
+        config = {"lobby_types": tribes, "lobby_races": len(tribes)}
+        gid = c.post("/games", json={"seed": 5, "config": config}).json()["id"]
+        assert set(c.get(f"/games/{gid}/seats/0").json()["view"]["lobby_races"]) == set(tribes)
+        for seat in range(8):
+            c.post(f"/games/{gid}/seats/{seat}/bot-turn")
+        if len(tribes) == 1:  # the tavern offers no other single type
+            races = [m["races"] for seat in range(8) for m in c.get(f"/games/{gid}/seats/{seat}").json()["view"]["me"]["shop"]]
+            assert all(not r or tribes[0] in r or "ALL" in r for r in races)
+        assert sorted(play_all_bots(gid)["placements"]) == [1, 2, 3, 4, 5, 6, 7, 8]
+
+
+def test_unknown_settings_are_refused():
+    assert c.post("/games", json={"seed": 1, "config": {"lobby_types": ["CAT"]}}).status_code == 409
+    assert c.post("/games", json={"seed": 1, "config": {"no_such_setting": 1}}).status_code == 409
+
+
 def test_seat_view_hides_other_hands():
     gid = c.post("/games", json={"seed": 7}).json()["id"]
     s = c.get(f"/games/{gid}/seats/0").json()

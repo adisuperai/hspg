@@ -4,42 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BG Arena 統計面板</title>
+<link rel="stylesheet" href="/arena.css">
 <style>
-  :root {
-    color-scheme: dark;
-    /* same broadcast look as the replay page */
-    --bg:#090c11; --panel:#10151d; --panel2:#18202b; --line:#263142; --grid:#1c2532; --fg:#eef1f5; --muted:#8c98a8;
-    --gold:#f5b83d; --accent:#f5b83d; --good:#3ecf8e; --bad:#ff5a5f; --num:"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  :root { --grid:#332d26; --num:var(--sans);
     --s1:#338ced; --s2:#e76624; --s3:#00a888;   /* categorical slots 1-3, dark steps: me, opponent, table */
-    --pos:#338ced; --neg:#eb6263; --mid:#6b7684;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, "Microsoft JhengHei", sans-serif; }
-  a { color:var(--accent); }
-  select, input { font:inherit; color:var(--fg); background:var(--panel2); border:1px solid var(--line); border-radius:2px; padding:5px 8px; }
+    --pos:#338ced; --neg:#eb6263; --mid:#8d8171; }
   input[type=checkbox] { accent-color:var(--gold); }
   input[type=number] { width:74px; }
   select:focus-visible, input:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-  header { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:9px 18px; background:#05070a; border-bottom:2px solid var(--gold); }
-  header h1 { font:700 19px/1 var(--num); letter-spacing:.06em; margin:0; text-transform:uppercase; }
-  header h1 span { color:#111; background:var(--gold); padding:3px 12px 3px 8px; margin-left:8px; font-size:13px; letter-spacing:.12em; clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%); }
-  header .grow { flex:1; }
-  .muted { color:var(--muted); }
   main { max-width:1280px; margin:0 auto; padding:12px 16px 40px; }
+  .person { display:flex; align-items:center; gap:16px; margin:6px 0 16px; } .person select { font-size:20px; font-weight:700; padding:6px 12px; }
   .filters { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-bottom:12px; }
   .filters label { color:var(--muted); font-size:13px; display:flex; gap:6px; align-items:center; }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:12px; }
-  .tile { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--gold); padding:9px 12px; }
-  .tile .k { font:700 11px/1.4 var(--num); letter-spacing:.12em; color:var(--muted); }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
+  .tile .k { font-size:13px; color:var(--muted); }
   .tile .v { font:700 30px/1.15 var(--num); font-variant-numeric:tabular-nums; }
   .tile .s { font-size:12px; color:var(--muted); }
   .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap:12px; }
   .grid.small { grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
-  .panel { background:var(--panel); border:1px solid var(--line); border-top:2px solid #334156; padding:12px 14px; min-width:0; }
-  .panel h2 { display:inline-block; font:700 13px/1 var(--num); letter-spacing:.12em; color:#111; background:var(--gold); margin:-12px 0 8px -14px; padding:5px 18px 5px 14px;
-              clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
+  .panel h2 { font-size:16px; margin:0 0 4px; }
   .panel .note { font-size:12px; color:var(--muted); margin:0 0 8px; }
-  h3.section { font:700 15px/1.3 var(--num); letter-spacing:.1em; margin:24px 0 4px; padding-left:10px; border-left:4px solid var(--gold); }
+  h3.section { font-size:18px; margin:30px 0 4px; }
   p.section { font-size:13px; color:var(--muted); margin:0 0 10px; }
   .legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; margin-bottom:4px; }
   .legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
@@ -50,7 +37,7 @@
   .chart .gridline { stroke:var(--grid); stroke-width:1; }
   .chart .axis { stroke:var(--line); stroke-width:1; }
   .chart .cross { stroke:var(--muted); stroke-width:1; stroke-dasharray:3 3; }
-  .tip { position:absolute; pointer-events:none; background:#05070a; border:1px solid var(--line); border-left:3px solid var(--gold); padding:6px 9px; font-size:12px; white-space:nowrap; z-index:5;
+  .tip { position:absolute; pointer-events:none; background:#14110f; border:1px solid var(--line); border-radius:6px; padding:6px 9px; font-size:12px; white-space:nowrap; z-index:5;
          box-shadow:0 6px 18px rgba(0,0,0,.5); font-variant-numeric:tabular-nums; }
   .tip b { font-weight:600; }
   .tip i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
@@ -67,20 +54,16 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>BG Arena<span>統計面板</span></h1>
-  <select id="bot" aria-label="選擇 bot"></select>
-  <span class="grow"></span>
-  <a href="/replay.html">最新回放</a>
-  <a href="/">戰績頁</a>
-</header>
+<header class="top"></header>
 <main>
+  <div class="person"><span id="pic"></span><select id="bot" aria-label="選擇 bot"></select></div>
   <div class="filters">
     <label>範圍 <select id="scope">
       <option value="all">全部對局</option>
       <option value="multi">只算有兩個以上連線 bot 的對局</option>
       <option value="mixed">只算混戰</option>
       <option value="ranked">只算對打（一席算一場）</option>
+      <option value="room">只算房間（一席算一場）</option>
     </select></label>
     <label>最近 <select id="limit"><option>30</option><option>50</option><option>100</option></select> 場</label>
     <label title="成長軌跡（寶石、不死族…）在一場裡的最高值沒到這個數字，那一場就不算進該軌跡">成長軌跡門檻
@@ -108,9 +91,8 @@
     </table></div>
   </div>
 </main>
+<script src="/arena.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SEATS = 8;
 // What the simulator calls each running bonus. A group adds up its _atk / _hp / _bonus counters.
 const TRACK = {gem:'鮮血寶石加成', undead:'不死族攻擊加成', beast:'野獸加成', beetle:'甲蟲加成', knight:'永恆騎士加成',
@@ -118,7 +100,6 @@ const TRACK = {gem:'鮮血寶石加成', undead:'不死族攻擊加成', beast:'
                spell:'法術加成', volumizer:'增幅加成', lobster:'龍蝦加成', baller:'火球手加成', tavern_trinket:'飾品酒館加成'};
 let all = [];   // the bot's games as the server sent them
 
-async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json(); }
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const fmt = (v, d = 1) => v == null ? '–' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : (+v.toFixed(d)).toLocaleString();
 const pct = v => v == null ? '–' : (v * 100).toFixed(0) + '%';
@@ -305,13 +286,14 @@ function render() {
   });
 
   $('games').innerHTML = ds.map(d => { const g = d.g, last = d.last;
-    return `<tr><td><a href="/replay.html?game=${g.id}&seat=${g.seat}">#${g.id} 回放</a></td><td>${{ranked: '對打', mixed: '混戰'}[g.mode] || '練習'}</td><td>${esc(g.heroZh || g.hero || '')}</td>
+    return `<tr><td><a href="/replay.html?game=${g.id}&seat=${g.seat}">#${g.id} 回放</a></td><td>${MODE[g.mode]}</td><td>${esc(g.heroZh || g.hero || '')}</td>
       <td class="${g.placement <= 4 ? 'p-good' : 'p-bad'}">第 ${g.placement} 名</td><td>${g.turns}</td><td>${d.win} / ${d.tie} / ${d.loss}</td>
       <td>${last ? fmt(body(last), 0) : '–'}</td><td>${Math.max(...d.mine.filter(Boolean).map(r => r.tier), 1)}</td><td>${new Date(g.endedAt).toLocaleString()}</td></tr>`; }).join('');
 }
 async function load() {
   const bot = $('bot').value;
   if (!bot) return;
+  $('pic').innerHTML = face(bot, 64);
   $('msg').hidden = false; $('msg').textContent = '讀取中…第一次統計舊對局時每場要算一兩秒。'; $('body').hidden = true;
   try { all = await get(`/api/bots/${encodeURIComponent(bot)}/games?limit=${$('limit').value}`); }
   catch (e) { $('msg').textContent = '讀不到這個 bot 的對局，稍後再試。'; return; }
@@ -320,7 +302,7 @@ async function load() {
 }
 async function init() {
   let bots = [];
-  try { bots = (await get('/api/leaderboard?minBots=1')).map(r => r.bot); } catch (e) { $('msg').textContent = '讀不到伺服器。'; return; }
+  try { bots = (await get('/api/bots')).map(r => r.bot); } catch (e) { $('msg').textContent = '讀不到伺服器。'; return; }
   const want = new URLSearchParams(location.search).get('bot');
   if (want && !bots.includes(want)) bots.unshift(want);
   if (!bots.length) { $('msg').textContent = '還沒有任何 bot 打過對局。'; return; }

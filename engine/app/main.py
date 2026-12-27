@@ -28,9 +28,9 @@ REPLAYS_KEPT = 32
 
 
 class Live:
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, config: dict | None = None):
         self.seed = seed
-        self.game = tg.Game(seed=seed)
+        self.game = replay_view.new_game(seed, config)  # raises ValueError for settings it does not know
         self.log: list[list[int]] = []  # [seat, action] in the order applied
         self.lock = threading.Lock()
 
@@ -80,6 +80,7 @@ def _seat(seat: int):
 
 class NewGame(BaseModel):
     seed: int
+    config: dict | None = None  # simulator settings that differ from its defaults
 
 
 class Act(BaseModel):
@@ -89,6 +90,7 @@ class Act(BaseModel):
 class Replay(BaseModel):
     seed: int
     log: list[list[int]]
+    config: dict | None = None
 
 
 @app.get("/health")
@@ -100,7 +102,10 @@ def health():
 @app.post("/games")
 def new_game(body: NewGame):
     gid = uuid.uuid4().hex[:12]
-    live = Live(body.seed)
+    try:
+        live = Live(body.seed, body.config)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
     with _games_lock:
         _games[gid] = live
     return {"id": gid, "seed": body.seed, **live.status()}
@@ -191,8 +196,8 @@ def seat_force_end(gid: str, seat: int):
 @app.post("/replay")
 def replay(body: Replay):
     """Re-run a finished game from its seed and action log; used to check determinism."""
-    live = Live(body.seed)
     try:
+        live = Live(body.seed, body.config)
         for seat, action in body.log:
             live.apply(seat, action)
     except ValueError as e:
@@ -205,14 +210,14 @@ def replay_seat(seat: int, body: Replay):
     """What the replay page shows for one seat: each decision with the cards around it, and every
     combat frame by frame."""
     _seat(seat)
-    key = hashlib.sha1(json.dumps([body.seed, seat, body.log]).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps([body.seed, seat, body.log, body.config], sort_keys=True).encode()).hexdigest()
     with _replays_lock:
         hit = _replays.get(key)
         if hit is not None:
             _replays.move_to_end(key)
             return hit
     try:
-        out = replay_view.build(body.seed, body.log, seat)
+        out = replay_view.build(body.seed, body.log, seat, body.config)
     except ValueError as e:
         raise HTTPException(409, f"log does not replay: {e}")
     with _replays_lock:
@@ -227,6 +232,6 @@ def replay_summary(body: Replay):
     """Per turn and seat: board strength, opponent, result, tier, health and running bonuses.
     The backend stores the answer with the game, so this runs once per game."""
     try:
-        return replay_view.summary(body.seed, body.log)
+        return replay_view.summary(body.seed, body.log, body.config)
     except ValueError as e:
         raise HTTPException(409, f"log does not replay: {e}")
