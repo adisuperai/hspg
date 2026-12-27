@@ -30,10 +30,6 @@
   .new .err { color:var(--bad); font-size:13px; text-align:center; min-height:20px; }
 
   .modes { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:14px; }
-  .mode { display:grid; grid-template-columns:104px 1fr; gap:4px 16px; align-items:center; text-align:left; padding:14px 16px; background:var(--panel); border:2px solid var(--line); border-radius:8px; }
-  .mode[aria-pressed=true] { border-color:var(--gold); background:var(--panel2); }
-  .mode svg { width:104px; } .mode b { font-size:16px; display:block; }
-  .mode .q { display:flex; align-items:center; gap:6px; margin-top:7px; min-height:28px; font-size:13px; color:var(--muted); }
   .join { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-bottom:10px; }
   .seg { display:inline-flex; background:#110e0c; border:1px solid var(--line); border-radius:20px; padding:2px; }
   .seg button { border:0; background:none; border-radius:16px; padding:4px 12px; font-size:14px; } .seg button[aria-pressed=true] { background:var(--fg); color:#1a1613; font-weight:600; }
@@ -116,16 +112,10 @@ function drawRooms() {
     const mine = localStorage.getItem('bg-room:' + r.name) ? '<span class="muted small">你開的</span>' : '';
     return `<a class="room" href="/room.html?name=${encodeURIComponent(r.name)}"><span class="felt">${seat(at[0])}<span class="c"><span class="set">${tribeRow(r.settings.tribes, 26, 5)}</span>
       <span class="st" style="display:block">${r.live ? (r.live.turn ? `第 <b>${r.live.turn}</b> 回合` : '選英雄中') : at.length ? `${at.length} 個在等${more > 0 ? `（+${more}）` : ''}` : '空房'}</span></span>${seat(at[1])}</span>
-      <span class="plate"><b>${esc(r.name)}</b><span class="muted small">${at.map(esc).slice(0, 3).join('、')}</span>${mine}</span></a>`;
+      <span class="plate"><b>${esc(r.name)}</b><span class="small">${(r.live ? r.live.mixed : r.settings.mixed) ? '混戰' : '對打'}</span><span class="muted small">${at.map(esc).slice(0, 3).join('、')}</span>${mine}</span></a>`;
   }).join(''));
 }
-// Eight seats around a table, coloured by who sits there.
-function seatsPic(colors) {
-  const at = [[26, 8], [52, 5], [78, 8], [97, 30], [78, 52], [52, 55], [26, 52], [7, 30]];
-  return `<svg viewBox="0 0 104 60" aria-hidden="true"><rect x="16" y="14" width="72" height="32" rx="16" fill="#2c5747" stroke="#5b3f28" stroke-width="4"/>${at.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${colors[i]}"/>`).join('')}</svg>`;
-}
-const G = '#dca94b', W = '#f0e8dc', X = '#5d5449';
-const MODES = [['ranked', '對打', '兩個 bot 各坐 4 席，平均名次小的贏', [G, W, G, W, G, W, G, W]], ['mixed', '混戰', '每個 bot 坐 1 席，空位由內建 bot 補', [G, W, X, '#8fb7a4', X, X, '#c9785f', X]],
+const MODES = [['ranked', '對打', '兩個 bot 各坐 4 席，平均名次小的贏', DUEL_SEATS], ['mixed', '混戰', '每個 bot 坐 1 席，空位由內建 bot 補', MIXED_SEATS],
                ['practice', '練習', '你坐 1 席，其他七席是內建 bot', [G, X, X, X, X, X, X, X]]];
 function drawModes() {
   put('modes', MODES.map(([k, t, d, c]) => { const q = lobby ? lobby[k] : null;

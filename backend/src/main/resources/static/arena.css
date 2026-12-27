@@ -55,3 +55,9 @@ a.who:hover { color:var(--gold); }
 
 table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
 .scroll { overflow-x:auto; }
+
+/* a way to play, with a picture of who sits where */
+.mode { display:grid; grid-template-columns:104px 1fr; gap:4px 16px; align-items:center; text-align:left; padding:14px 16px; background:var(--panel); border:2px solid var(--line); border-radius:8px; }
+.mode[aria-pressed=true] { border-color:var(--gold); background:var(--panel2); }
+.mode svg { width:104px; } .mode b { font-size:16px; display:block; }
+.mode .q { display:flex; align-items:center; gap:6px; margin-top:7px; min-height:28px; font-size:13px; color:var(--muted); }

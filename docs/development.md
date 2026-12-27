@@ -83,7 +83,7 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 
 - `rooms` 表存房號、設定（JSON）和房主權杖的雜湊。誰在房裡等只放在記憶體：後端重啟後 bot 會自己重連並再送一次 `ready`，所以不用存。連打剩幾場也在記憶體，重啟後要重新按開打。
 - 開房不用登入。`POST /api/rooms` 回傳一把權杖，瀏覽器存在 localStorage，之後的修改都放在 `X-Room-Token` 標頭。房主連結把權杖放在網址 `#` 後面，瀏覽器不會把那一段送到伺服器。
-- 設定的白名單在 `RoomSettings`，`engineConfig()` 轉成模擬器自己的設定名稱。只放實際有作用的：這版模擬器的時光扭曲和黑暗贈禮開關改了也沒有差別，所以沒有提供。
+- 設定的白名單在 `RoomSettings`，`engineConfig()` 轉成模擬器自己的設定名稱。沒有列出來的規則都照模擬器的預設，例如時光旅店預設在第 6、9 回合開。`mixed` 決定坐法：對打是兩個 bot 各 4 席，混戰是最多 8 個 bot 各 1 席。
 - 重播一場需要種子、動作和設定三樣，所以設定跟著對局存在 `games.config`。
 
 | API | 用途 |
@@ -93,7 +93,7 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 | `GET /api/rooms/{房號}` | 設定、誰在等、正在打的那場；帶權杖時 `owner` 說明是不是房主 |
 | `GET /api/rooms/{房號}/games` | 這個房間最近 100 場 |
 | `PUT /api/rooms/{房號}/settings` | 房主改設定，下一場生效 |
-| `POST /api/rooms/{房號}/start` | 房主開打，`{bots: [一個或兩個], games: 1 到 50}` |
+| `POST /api/rooms/{房號}/start` | 房主開打，`{bots, games: 1 到 50}`，對打 1 到 2 個 bot，混戰 1 到 8 個 |
 | `POST /api/rooms/{房號}/stop` | 房主取消連打剩下的場次，正在打的那場會打完 |
 | `DELETE /api/rooms/{房號}` | 房主關房 |
 
@@ -164,7 +164,7 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 
 | 層 | 怎麼跑 | 測什麼 |
 |---|---|---|
-| 後端（34 個） | `cd backend && ./mvnw verify` | 啟動整個後端，從外面用 WebSocket 和 HTTP 打它：連線協定、過期和不合法的動作、斷線重連、回合限制、房間、註冊登入、金鑰更換、對局記錄。引擎用一個假的 HTTP 服務代替，所以每場只有三回合、結果固定 |
+| 後端（35 個） | `cd backend && ./mvnw verify` | 啟動整個後端，從外面用 WebSocket 和 HTTP 打它：連線協定、過期和不合法的動作、斷線重連、回合限制、房間、註冊登入、金鑰更換、對局記錄。引擎用一個假的 HTTP 服務代替，所以每場只有三回合、結果固定 |
 | 引擎（11 個） | 見下方指令 | 規則服務的 HTTP 介面 |
 | 壓測 | `python bots/loadtest.py --bots 100` | 同時很多桌時的回應時間（見設計文件第 5 節） |
 
