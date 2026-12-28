@@ -55,8 +55,9 @@ function seatsPic(colors) {
   const at = [[26, 8], [52, 5], [78, 8], [97, 30], [78, 52], [52, 55], [26, 52], [7, 30]];
   return `<svg viewBox="0 0 104 60" aria-hidden="true"><rect x="16" y="14" width="72" height="32" rx="16" fill="#2c5747" stroke="#5b3f28" stroke-width="4"/>${at.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${colors[i]}"/>`).join('')}</svg>`;
 }
-const G = '#dca94b', W = '#f0e8dc', X = '#5d5449';
-const DUEL_SEATS = [G, W, G, W, G, W, G, W], MIXED_SEATS = [G, W, X, '#8fb7a4', X, X, '#c9785f', X];
+// Names here are shared with every page, so they must not be short ones a page could use too.
+const DUEL_SEATS = Array.from({length: 8}, (_, i) => i % 2 ? '#f0e8dc' : '#dca94b');
+const MIXED_SEATS = ['#dca94b', '#f0e8dc', '#5d5449', '#8fb7a4', '#5d5449', '#5d5449', '#c9785f', '#5d5449'];
 
 // The header: the name on the left always leads home.
 const top_ = document.querySelector('.top');
