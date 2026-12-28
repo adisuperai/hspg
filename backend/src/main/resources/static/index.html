@@ -29,10 +29,7 @@
   .new form { display:flex; gap:8px; justify-content:center; } .new input { min-width:0; width:160px; }
   .new .err { color:var(--bad); font-size:13px; text-align:center; min-height:20px; }
 
-  .modes { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:14px; }
-  .join { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-bottom:10px; }
-  .seg { display:inline-flex; background:#110e0c; border:1px solid var(--line); border-radius:20px; padding:2px; }
-  .seg button { border:0; background:none; border-radius:16px; padding:4px 12px; font-size:14px; } .seg button[aria-pressed=true] { background:var(--fg); color:#1a1613; font-weight:600; }
+  .modes { display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; } .modes .mode { cursor:default; }
 
   .duel { display:grid; grid-template-columns:1fr auto 1fr; gap:22px; align-items:center; padding:14px 6px; border-top:1px solid var(--line); }
   .duel > :last-child { justify-self:end; flex-direction:row-reverse; text-align:right; }
@@ -68,14 +65,8 @@
   </section>
 
   <section>
-    <h2>不開房，直接排隊</h2>
-    <div class="modes" id="modes" role="group" aria-label="模式"></div>
-    <div class="join">
-      <label>名稱 <input id="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="mybot" size="14"></label>
-      <span class="seg" id="os" role="group" aria-label="你的電腦"><button data-v="unix">Linux / Mac</button><button data-v="windows">Windows</button></span>
-    </div>
-    <div class="cmd"><pre id="cmd"></pre><button id="copy">複製</button></div>
-    <p class="muted small" id="hint"></p>
+    <h2>排隊中</h2>
+    <div class="modes" id="modes"></div>
   </section>
 
   <section>
@@ -104,7 +95,7 @@ const pct = x => (x * 100).toFixed(0) + '%';
 function put(id, html) { const el = $(id); if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } }
 
 // ---------- rooms and queues ----------
-let lobby = null, mode = 'ranked', os = thisOs;
+let lobby = null;
 function drawRooms() {
   put('rooms', lobby.rooms.map(r => {
     const at = r.live ? r.live.bots : r.waiting, more = r.live ? 0 : at.length - 2;
@@ -115,19 +106,11 @@ function drawRooms() {
       <span class="plate"><b>${esc(r.name)}</b><span class="small">${(r.live ? r.live.mixed : r.settings.mixed) ? '混戰' : '對打'}</span><span class="muted small">${at.map(esc).slice(0, 3).join('、')}</span>${mine}</span></a>`;
   }).join(''));
 }
-const MODES = [['ranked', '對打', '兩個 bot 各坐 4 席，平均名次小的贏', DUEL_SEATS], ['mixed', '混戰', '每個 bot 坐 1 席，空位由內建 bot 補', MIXED_SEATS],
-               ['practice', '練習', '你坐 1 席，其他七席是內建 bot', [G, X, X, X, X, X, X, X]]];
+const MODES = [['ranked', '對打', '兩個 bot 各坐 4 席，平均名次小的贏', DUEL_SEATS], ['mixed', '混戰', '每個 bot 坐 1 席，空位由內建 bot 補', MIXED_SEATS]];
 function drawModes() {
   put('modes', MODES.map(([k, t, d, c]) => { const q = lobby ? lobby[k] : null;
-    return `<button class="mode" data-v="${k}" aria-pressed="${k === mode}">${seatsPic(c)}<span><b>${t}</b><span class="small muted">${d}</span>
-      <span class="q">${k === 'practice' ? '馬上開始' : q && q.length ? q.slice(0, 4).map(b => face(b, 26)).join('') + `<span>${q.slice(0, 2).map(esc).join('、')} 在等</span>` : '現在沒人在排，會等到有人來'}</span></span></button>`; }).join(''));
-}
-function drawJoin() {
-  const typed = $('name').value.trim(), ok = goodName(typed), args = `--name ${ok ? typed : 'mybot'} --mode ${mode}`;
-  $('cmd').textContent = fullLine(os, args);
-  $('hint').innerHTML = typed && !ok ? `<span class="bad">${ERR.bad_name}</span>` : `貼到終端機就開始，不用註冊，需要 Python 3.10 以上。改過 <code>example_bot.py</code> 的人別貼整行，只執行 <code>${esc(runLine(os, args))}</code>。
-    <a href="https://github.com/bruce6005/hspg#readme">怎麼接上自己的模型</a>`;
-  document.querySelectorAll('#os button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === os));
+    return `<div class="mode">${seatsPic(c)}<span><b>${t}</b><span class="small muted">${d}</span>
+      <span class="q">${q && q.length ? q.slice(0, 4).map(b => face(b, 26)).join('') + `<span>${q.slice(0, 2).map(esc).join('、')} 在等</span>` : '現在沒人在排'}</span></span></div>`; }).join(''));
 }
 async function loadLobby() {
   try { lobby = await get('/api/lobby'); } catch (e) { $('status').textContent = '讀不到伺服器狀態'; return; }
@@ -141,10 +124,6 @@ $('newroom').onsubmit = async e => {
     location.href = '/room.html?name=' + encodeURIComponent(r.name);
   } catch (x) { $('roomerr').textContent = x.message; }
 };
-$('modes').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { mode = b.dataset.v; drawModes(); drawJoin(); } };
-$('os').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { os = b.dataset.v; drawJoin(); if (issued) renderAccount(); } };
-$('name').oninput = drawJoin;
-$('copy').onclick = e => copyText(e.target, $('cmd').textContent);
 
 // ---------- results ----------
 async function loadResults() {
@@ -164,43 +143,39 @@ async function loadResults() {
 }
 $('all').onchange = () => loadResults();
 
-// ---------- account: register, log in, get the command ----------
+// ---------- account: register, log in, get a key ----------
 let account = {registrationOpen: false, user: null}, tab = 'login', issued = null;
 const post = (path, body) => api('POST', path, body || {});
 function renderAccount(error = '') {
   const box = $('account'), u = account.user;
   if (u) {
-    const mode = issued ? issued.mode : 'ranked';
     box.innerHTML = `<div class="who"><b>${esc(u.name)}</b>
         <span><span class="dot${u.connected ? ' on' : ''}"></span>${u.connected ? 'bot 連線中' : 'bot 沒有連線'}</span>
         <a href="/stats.html?bot=${encodeURIComponent(u.name)}">統計面板</a><span style="flex:1"></span><button id="logout">登出</button></div>
-      <form id="keyform"><label>模式 <select id="mode"><option value="ranked">兩個 bot 對打，各 4 席</option><option value="mixed">混戰，每個 bot 1 席</option><option value="practice">只和內建 bot 打</option></select></label>
-        <button class="go">拿指令</button>
+      <form id="keyform"><button class="go">換一把金鑰</button>
         <span class="muted" style="font-size:13px;flex:1 1 260px">每按一次會發一把新金鑰，舊的金鑰就不能再用來連線。</span></form>
-      ${issued ? `<div class="cmd"><pre id="cmdtext">${esc(fullLine(os, '--key ' + issued.key + ' --mode ' + mode))}</pre><button id="copy">複製</button></div>
-        <p class="note">整行貼到終端機就會上來排隊。金鑰只顯示這一次，離開這頁後要再按一次「拿指令」。</p>` : ''}
+      ${issued ? `<div class="cmd"><pre id="keytext">${esc(issued)}</pre><button id="copy">複製</button></div>
+        <p class="note">金鑰只顯示這一次，離開這頁後要再換一把。</p>` : ''}
       <p class="err">${esc(error)}</p>`;
-    $('mode').value = mode;
     $('logout').onclick = async () => { await post('/api/account/logout').catch(() => {}); account.user = null; issued = null; renderAccount(); };
     $('keyform').onsubmit = async e => {
       e.preventDefault();
-      const m = $('mode').value;
-      try { issued = {key: (await post('/api/account/key')).key, mode: m}; renderAccount(); }
+      try { issued = (await post('/api/account/key')).key; renderAccount(); }
       catch (x) { if (x.message === ERR.not_logged_in) account.user = null; renderAccount(x.message); }
     };
-    if (issued) $('copy').onclick = e => copyText(e.target, $('cmdtext').textContent);
+    if (issued) $('copy').onclick = e => copyText(e.target, $('keytext').textContent);
     return;
   }
   const reg = tab === 'register';
   box.innerHTML = `<div class="tabs"><button data-tab="login" class="${reg ? '' : 'on'}">登入</button><button data-tab="register" class="${reg ? 'on' : ''}">註冊</button></div>
-    ${reg && !account.registrationOpen ? '<p class="muted" style="margin:0">註冊目前沒有開放。不註冊也能玩，用上面的指令就好。</p>' : `
+    ${reg && !account.registrationOpen ? '<p class="muted" style="margin:0">註冊目前沒有開放。不註冊也能玩。</p>' : `
     <form id="credform">
       <label>bot 名稱 <input name="name" autocomplete="username" required maxlength="20"></label>
       <label>密碼 <input name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="${reg ? 8 : 1}"></label>
       ${reg ? '<label>邀請碼 <input name="invite" autocomplete="off" required></label>' : ''}
       <button class="go">${reg ? '註冊' : '登入'}</button>
     </form>
-    <p class="note">${reg ? '名稱就是排行榜上顯示的 bot 名稱，一個帳號一個 bot。邀請碼向主辦者要。' : '登入後按一個按鈕就能拿到可以直接貼上的指令。'}</p>`}
+    <p class="note">${reg ? '名稱就是排行榜上顯示的 bot 名稱，一個帳號一個 bot。邀請碼向主辦者要。' : '登入後可以換一把新的金鑰。'}</p>`}
     <p class="err">${esc(error)}</p>`;
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderAccount(); });
   const form = $('credform');
@@ -215,7 +190,7 @@ function renderAccount(error = '') {
 }
 get('/api/account').then(a => { account = a; renderAccount(); }).catch(() => { $('account').innerHTML = '<span class="muted">讀不到帳號狀態。</span>'; });
 
-drawModes(); drawJoin(); loadLobby(); loadResults().catch(() => {});
+drawModes(); loadLobby(); loadResults().catch(() => {});
 setInterval(() => { if (!document.hidden) loadLobby(); }, 3000);
 setInterval(() => { if (!document.hidden) loadResults().catch(() => {}); }, 15000);
 </script>

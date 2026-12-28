@@ -37,12 +37,6 @@ const ERR = {closed:'註冊沒有開放，請向主辦者要金鑰。', bad_invi
   bad_room_name:'房號要 2 到 20 個字，只能用英文字母、數字、底線和連字號。', room_taken:'這個房號已經有人用了，換一個。', too_many_rooms:'房間滿了，晚點再試。',
   bad_settings:'這組設定不能用。', not_owner:'只有房主能操作。', too_many_bots:'對打最多選兩個 bot。', room_busy:'這個房間正在打，打完才能開下一場。', bot_not_here:'選的 bot 已經離開房間了。', no_such_room:'這個房間不存在，可能已經關閉。'};
 
-// The line a player pastes. Windows PowerShell has no &&, and its `curl` is another command than curl.exe.
-const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play';
-const runLine = (os, args) => `${os === 'windows' ? 'python' : 'python3'} example_bot.py --url ${wsUrl} ${args}`;
-const fullLine = (os, args) => (os === 'windows' ? `curl.exe -fsSO ${location.origin}/example_bot.py; ` : `curl -fsSO ${location.origin}/example_bot.py && `) + runLine(os, args);
-const thisOs = /Windows/.test(navigator.userAgent) ? 'windows' : 'unix';
-const goodName = s => /^[A-Za-z0-9_-]{2,20}$/.test(s);
 async function copyText(button, text) {
   const label = button.dataset.label || (button.dataset.label = button.textContent);
   try { await navigator.clipboard.writeText(text); button.textContent = '已複製'; } catch (e) { button.textContent = '請手動選取'; }

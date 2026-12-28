@@ -23,6 +23,7 @@ curl.exe -fsSO https://35-192-111-69.sslip.io/example_bot.py; python example_bot
 看到 `game_over: placement N` 就是打完了，N 是名次。到[網站](https://35-192-111-69.sslip.io)點那一場可以看回放。
 
 - 名稱先到先得。金鑰存在同一個資料夾的 `arena-keys.json`，弄丟就要換名稱，也不要傳給別人。
+- 有帳號的人：在網站最下面「用帳號管理金鑰」登入，按「換一把金鑰」，再把指令裡的 `--name mybot` 換成 `--key 你的金鑰`。
 - 第一次會把 `websockets` 套件裝在旁邊的 `bg-arena-env/`，不會動到系統的 Python。
 
 ## 開房間，選對手和種族
