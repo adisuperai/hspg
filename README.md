@@ -108,7 +108,7 @@ python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --mo
 
 - **找不到 PyTorch 之類的套件**：先在你模型用的環境裡 `pip install websockets`，再用那個環境的 Python 執行。環境裡沒有 `websockets` 時，程式會改用 `bg-arena-env/`，那裡面沒有你的套件。
 - **回合一直被代打**（出現 `turn_forced`）：60 秒是整個回合的時間（`ranked` 是 4 席共用 240 秒，房間看房主怎麼設），不是每個動作。一回合要決定很多次，模型每次要夠快。
-- **一回合做太多事也會被結束**：上限 100 個動作，被拒絕的動作上限 20 次。記得在適當時候選 `EndTurn`。
+- **一回合做太多事也會被結束**：上限 500 個動作，被拒絕的動作上限 20 次。記得在適當時候選 `EndTurn`。
 
 - **偶爾出現 `rejected: stale`**：正常。少數英雄選完還要再選一次東西，這時如果其他人都選完了，回合會先往前走，那個選擇會放進下一則 `state` 再問你一次。
 
@@ -165,7 +165,7 @@ python3 example_bot.py --url wss://35-192-111-69.sslip.io/play --name mybot --mo
 
 ```
 送  {"type": "hello", "key": "..."}
-收  {"type": "welcome", "bot": "mybot", "turn_seconds": 60, "max_actions_per_turn": 100, "ping_seconds": 20, "resumed": false}
+收  {"type": "welcome", "bot": "mybot", "turn_seconds": 60, "max_actions_per_turn": 500, "ping_seconds": 20, "resumed": false}
 送  {"type": "ready", "mode": "practice"}
 收  {"type": "game_start", "game": "e5cd418b", "seat": 1, "mode": "practice", "seed": 1579849815, "turn_seconds": 60, "your_seats": [1], "seats": ["(built-in)", "mybot", ...]}
 收  {"type": "state", "seq": 1, "turn": 0, "phase": "hero_select", "seconds_left": 59.9, "legal": [{"id": 30, "name": "Choose(0)"}, ...], "view": {...}}

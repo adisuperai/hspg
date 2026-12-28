@@ -58,7 +58,7 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 | `ARENA_INVITE_CODE` | 空 | 網站註冊用的邀請碼；空的就不開放註冊 |
 | `ARENA_OPEN_JOIN` | `true` | 不用註冊，取一個沒人用的名稱就能拿到金鑰。設 `false` 就只剩註冊和主辦者發金鑰 |
 | `ARENA_TURN_SECONDS` | 60 | 每回合（和選英雄）的時間 |
-| `ARENA_MAX_ACTIONS_PER_TURN` | 100 | 一回合最多幾個動作 |
+| `ARENA_MAX_ACTIONS_PER_TURN` | 500 | 一回合最多幾個動作 |
 | `ARENA_MAX_REJECTED_PER_TURN` | 20 | 一回合被拒絕幾次後代為結束回合 |
 | `ARENA_RANKED_MIN_BOTS` | 2 | 排名模式要幾個不同的 bot 才開桌 |
 | `ARENA_LOBBY_WAIT_MS` | 2000 | 人數夠了之後再等多久 |
