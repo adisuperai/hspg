@@ -12,6 +12,8 @@ public record ArenaProperties(
         int rankedMaxWaitSeconds,
         long lobbyWaitMs,
         int pingSeconds,
+        /** How many games of one room are played at the same time. */
+        int roomParallel,
         String botKeys,
         /** People who know this may make an account on the website. Empty: registration is closed. */
         String inviteCode,

@@ -9,7 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A named place to wait in. Whoever holds the owner token decides the settings and who plays. */
+/** A named place to wait in. Whoever holds the owner token may close it. */
 @Entity
 @Table(name = "rooms")
 public class Room {

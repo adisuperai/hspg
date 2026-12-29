@@ -35,7 +35,7 @@ const get = path => api('GET', path);
 const ERR = {closed:'註冊沒有開放，請向主辦者要金鑰。', bad_invite:'邀請碼不對。', bad_name:'名稱要 2 到 20 個字，只能用英文字母、數字、底線和連字號。',
   weak_password:'密碼至少 8 個字。', name_taken:'這個名稱已經有人用了。', bad_login:'名稱或密碼不對。', too_many:'嘗試太多次，請一分鐘後再試。', not_logged_in:'登入已過期，請重新登入。',
   bad_room_name:'房號要 2 到 20 個字，只能用英文字母、數字、底線和連字號。', room_taken:'這個房號已經有人用了，換一個。', too_many_rooms:'房間滿了，晚點再試。',
-  bad_settings:'這組設定不能用。', not_owner:'只有房主能操作。', too_many_bots:'對打最多選兩個 bot。', room_busy:'這個房間正在打，打完才能開下一場。', bot_not_here:'選的 bot 已經離開房間了。', no_such_room:'這個房間不存在，可能已經關閉。'};
+  bad_settings:'這組設定不能用。', not_owner:'只有房主能關閉房間。', bad_start:'場數要在 1 到 10000 之間。', too_many_bots:'對打最多選兩個 bot。', room_busy:'這個房間正在打，打完才能開下一場。', bot_not_here:'選的 bot 已經離開房間了。', no_such_room:'這個房間不存在，可能已經關閉。'};
 
 async function copyText(button, text) {
   const label = button.dataset.label || (button.dataset.label = button.textContent);

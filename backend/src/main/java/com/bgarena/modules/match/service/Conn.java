@@ -19,7 +19,8 @@ public class Conn {
     public Conn(String bot, WebSocketSession session) {
         this.bot = bot;
         this.raw = session;
-        this.out = new ConcurrentWebSocketSessionDecorator(session, 10_000, 4 * 1024 * 1024);
+        // A state is about 110 KB, and a bot may get one for each of 4 seats in each of its games at once.
+        this.out = new ConcurrentWebSocketSessionDecorator(session, 10_000, 16 * 1024 * 1024);
     }
 
     public String bot() { return bot; }

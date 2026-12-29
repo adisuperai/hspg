@@ -3,7 +3,6 @@ package com.bgarena.modules.match.service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +31,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * moves on. Each round has one deadline shared by all seats.
  *
  * In a ranked game one bot plays several seats over its one connection. Its states are numbered together,
- * so the seq an action quotes also says which seat it is for.
+ * over all its games, so the seq an action quotes also says which seat it is for.
  */
 public class Table implements Runnable {
     private static final Logger log = LoggerFactory.getLogger(Table.class);
@@ -49,10 +48,13 @@ public class Table implements Runnable {
     public record ReconnectEvent(String bot) implements Event {
     }
 
-    /** Where the game is played and how. room and settings are null outside a room. */
-    public record Rules(String room, RoomSettings settings, int turnSeconds) {
+    /**
+     * Where the game is played and how. room and settings are null outside a room. oneOfMany: only
+     * the record is written when it ends; its summary is computed when somebody looks at it.
+     */
+    public record Rules(String room, RoomSettings settings, int turnSeconds, boolean oneOfMany) {
         static Rules standard(ArenaProperties props) {
-            return new Rules(null, null, props.turnSeconds());
+            return new Rules(null, null, props.turnSeconds(), false);
         }
 
         String engineConfig() {
@@ -88,11 +90,11 @@ public class Table implements Runnable {
     private final RecordService records;
     private final ArenaProperties props;
     private final Rules rules;
-    private final Map<String, Long> lastSeq = new HashMap<>(); // per bot, over all its seats
     private final int turnSeconds;
     private final Instant startedAt = Instant.now();
     private volatile int turn; // for the lobby page
     private String gameId;
+    private boolean saved;
     private long deadline;
 
     public Table(String tableId, String mode, long seed, List<String> botsBySeat, EngineClient engine, Lobby lobby,
@@ -119,6 +121,8 @@ public class Table implements Runnable {
     public String id() { return tableId; }
 
     public String room() { return rules.room(); }
+
+    public long startedAt() { return startedAt.toEpochMilli(); }
 
     public Lobby.TableView view() {
         return new Lobby.TableView(tableId, mode, rules.room(),
@@ -159,7 +163,7 @@ public class Table implements Runnable {
                     // the engine keeps the game until it restarts; nothing else depends on it
                 }
             }
-            lobby.tableClosed(this);
+            lobby.tableClosed(this, saved);
         }
     }
 
@@ -283,7 +287,7 @@ public class Table implements Runnable {
         if (!seat.get("needs_action").asBoolean()) {
             return;
         }
-        s.seq = lastSeq.merge(s.bot, 1L, Long::sum);
+        s.seq = lobby.nextSeq(s.bot, this, s.seq);
         ObjectNode m = msg("state");
         m.put("seat", s.index).put("seq", s.seq).put("turn", seat.get("turn").asInt());
         m.put("phase", seat.get("view").path("phase").asText());
@@ -302,8 +306,8 @@ public class Table implements Runnable {
             if (!s.finished && place != 0) {
                 s.finished = true;
                 if (!hasSeat(s.bot)) { // the bot's last seat: now its whole result is known
+                    lobby.release(s.bot, this); // first, or its next "ready" may come too early
                     send(s, result(s.bot, st));
-                    lobby.release(s.bot, this);
                 }
             }
         }
@@ -341,6 +345,10 @@ public class Table implements Runnable {
                 full.get("log").toString(), rules.room(), rules.engineConfig(), results);
         log.info("table {} finished: record={} turns={} placements={}", tableId, id, st.get("turn").asInt(),
                 st.get("placements"));
+        saved = true;
+        if (rules.oneOfMany()) {
+            return;
+        }
         try {
             records.summary(id); // computed now so the statistics page does not have to wait for it
         } catch (RuntimeException e) {
@@ -351,9 +359,9 @@ public class Table implements Runnable {
     private void abort(String reason) {
         seatsByBot().forEach((bot, own) -> {
             if (hasSeat(bot)) {
-                send(own.get(0), msg("game_aborted").put("reason", reason));
                 own.forEach(s -> s.finished = true);
                 lobby.release(bot, this);
+                send(own.get(0), msg("game_aborted").put("reason", reason));
             }
         });
     }

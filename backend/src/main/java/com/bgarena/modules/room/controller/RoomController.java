@@ -26,15 +26,16 @@ import com.bgarena.modules.room.service.RoomService;
 import com.bgarena.modules.room.service.RoomService.Refused;
 
 /**
- * The lobby and its rooms, for the website. Anyone may look and make a room; changing one needs the
- * token its maker got, in the X-Room-Token header (which a form on another site cannot send).
+ * The lobby and its rooms, for the website. Anyone may look, make a room, change its settings and
+ * start or stop its games; these take JSON, which a form on another site cannot send. Closing a room
+ * needs the token its maker got, in the X-Room-Token header.
  */
 @RestController
 @RequestMapping("/api")
 public class RoomController {
     private static final String TOKEN = "X-Room-Token";
     private static final int NEW_ROOMS_PER_MINUTE = 20;
-    private static final int MOST_GAMES = 50;
+    private static final int MOST_GAMES = 10_000;
 
     public record NewRoom(String name, RoomSettings settings) {
     }
@@ -89,9 +90,8 @@ public class RoomController {
     }
 
     @PutMapping(value = "/rooms/{name}/settings", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> change(@PathVariable("name") String name,
-            @RequestHeader(name = TOKEN, required = false) String token, @RequestBody RoomSettings settings) {
-        return asOwner(name, token, () -> {
+    public ResponseEntity<?> change(@PathVariable("name") String name, @RequestBody RoomSettings settings) {
+        return inRoom(name, () -> {
             boolean other = rooms.settings(name).filter(s -> !s.mixed().equals(settings.mixed())).isPresent();
             rooms.change(name, settings);
             if (other) {
@@ -103,9 +103,8 @@ public class RoomController {
     }
 
     @PostMapping(value = "/rooms/{name}/start", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> start(@PathVariable("name") String name,
-            @RequestHeader(name = TOKEN, required = false) String token, @RequestBody Start s) {
-        return asOwner(name, token, () -> {
+    public ResponseEntity<?> start(@PathVariable("name") String name, @RequestBody Start s) {
+        return inRoom(name, () -> {
             if (s.bots() == null || s.bots().isEmpty() || s.bots().size() > 8 || s.bots().contains(null)
                     || s.bots().stream().distinct().count() != s.bots().size() || s.games() < 1
                     || s.games() > MOST_GAMES) {
@@ -116,11 +115,10 @@ public class RoomController {
         });
     }
 
-    /** Lets the game that is on finish, but starts no further one of the series. */
-    @PostMapping("/rooms/{name}/stop")
-    public ResponseEntity<?> stop(@PathVariable("name") String name,
-            @RequestHeader(name = TOKEN, required = false) String token) {
-        return asOwner(name, token, () -> {
+    /** Lets the games that are on finish, but starts no further one of the series. */
+    @PostMapping(value = "/rooms/{name}/stop", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> stop(@PathVariable("name") String name) {
+        return inRoom(name, () -> {
             lobby.stopSeries(name);
             return ok();
         });
@@ -129,16 +127,17 @@ public class RoomController {
     @DeleteMapping("/rooms/{name}")
     public ResponseEntity<?> delete(@PathVariable("name") String name,
             @RequestHeader(name = TOKEN, required = false) String token) {
-        return asOwner(name, token, () -> {
-            rooms.delete(name);
-            lobby.closeRoom(name);
-            return ok();
-        });
-    }
-
-    private ResponseEntity<?> asOwner(String name, String token, Supplier<ResponseEntity<?>> work) {
         if (!rooms.owns(name, token)) {
             return refuse(HttpStatus.FORBIDDEN, "not_owner");
+        }
+        rooms.delete(name);
+        lobby.closeRoom(name);
+        return ok();
+    }
+
+    private ResponseEntity<?> inRoom(String name, Supplier<ResponseEntity<?>> work) {
+        if (rooms.settings(name).isEmpty()) {
+            return refuse(HttpStatus.NOT_FOUND, "no_such_room");
         }
         try {
             return work.get();
