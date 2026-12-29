@@ -120,7 +120,7 @@ $('newroom').onsubmit = async e => {
   e.preventDefault(); $('roomerr').textContent = '';
   try {
     const r = await api('POST', '/api/rooms', {name: $('roomname').value});
-    localStorage.setItem('bg-room:' + r.name, r.token); // whoever has this decides in the room
+    localStorage.setItem('bg-room:' + r.name, r.token); // whoever has this may close the room
     location.href = '/room.html?name=' + encodeURIComponent(r.name);
   } catch (x) { $('roomerr').textContent = x.message; }
 };

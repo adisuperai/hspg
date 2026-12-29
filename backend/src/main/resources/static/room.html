@@ -36,6 +36,9 @@
   .start .go { font-size:18px; padding:9px 34px; border-radius:24px; }
   .seg { display:inline-flex; background:rgba(0,0,0,.28); border-radius:20px; padding:3px; }
   .seg button { border:0; background:none; border-radius:16px; padding:4px 11px; font-size:14px; }
+  .seg, #presets { align-items:center; } #presets { display:inline-flex; }
+  .seg label { display:inline-flex; align-items:center; gap:5px; padding:0 10px 0 6px; font-size:14px; }
+  .seg input { width:68px; text-align:right; font:inherit; color:var(--fg); background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.25); border-radius:12px; padding:3px 6px; }
   .seg button[aria-pressed=true] { background:var(--fg); color:#1a1613; font-weight:600; }
 
   .bench { display:flex; flex-wrap:wrap; gap:14px 18px; align-items:flex-start; min-height:96px; }
@@ -93,7 +96,7 @@
     <div class="head">
       <h1 id="title"></h1><span class="muted" id="role"></span><span class="grow"></span>
       <button id="share">複製房間連結</button>
-      <button id="manage" title="拿到這個連結的人也能調設定、按開打。只給信得過的人。">複製房主連結</button>
+      <button id="manage" title="拿到這個連結的人也能關閉房間。只給信得過的人。">複製房主連結</button>
       <button id="close">關閉房間</button>
     </div>
 
@@ -105,7 +108,7 @@
         <div class="tribes" id="ontable"></div>
         <div class="say" id="say"></div>
         <div class="start" id="startbox">
-          <span class="seg" id="games" role="group" aria-label="連打幾場"></span>
+          <span class="seg" id="games" role="group" aria-label="打幾場"><span id="presets"></span><label><input id="howmany" type="number" min="1" max="10000" step="1" value="1" aria-label="自己填場數"> 場</label></span>
           <button class="go" id="start">開打</button>
         </div>
       </div>
@@ -127,12 +130,12 @@
           <div class="opt"><h2>幾個英雄選一個</h2><div id="o-hero"></div></div>
           <div class="opt"><h2>一席一回合的時間</h2><div id="o-time"></div></div>
         </div>
-        <p style="margin:20px 0 0"><label><input type="checkbox" id="auto"> 有兩個 bot 就自動開打一場，不用等房主按</label></p>
+        <p style="margin:20px 0 0"><label><input type="checkbox" id="auto"> 有兩個 bot 就自動開打一場，不用等人按</label></p>
       </fieldset>
     </section>
 
     <section class="hist">
-      <h2>這個房間打過的</h2>
+      <h2>這個房間打過的 <span class="muted small" id="latest"></span></h2>
       <div id="score"></div>
       <div id="history"></div>
     </section>
@@ -159,8 +162,8 @@ function put(id, html) { const el = $(id); if (el.dataset.was !== html) { el.dat
 function draw() {
   const live = room.live, s = room.settings;
   $('title').textContent = '房間 ' + room.name; document.title = `房間 ${room.name} · BG Arena`;
-  $('role').textContent = owner ? '你是房主' : '房主決定設定和誰上場';
-  for (const id of ['manage', 'close', 'startbox']) $(id).hidden = !owner;
+  $('role').textContent = owner ? '你是房主，大家都能調設定和開打' : '大家都能調設定和開打';
+  for (const id of ['manage', 'close']) $(id).hidden = !owner;
   const mixed = live ? live.mixed : s.mixed, most = mixed ? 8 : 2, fit = a => Array.from({length: most}, (_, i) => a[i] || null);
   if (picks.length !== most) picks = fit(picks.filter(Boolean));
   if (live) { if (live.bots.length !== picks.filter(Boolean).length || !live.bots.every(b => picks.includes(b))) picks = fit(live.bots); } // else they keep their seats
@@ -172,39 +175,39 @@ function draw() {
     const b = picks[i];
     put(el, b ? `${face(b, 112)}<span class="name">${esc(b)}</span><span class="sub">4 席</span>`
       : i === 1 && picks[0] || i === 0 && picks[1] ? `${face(null, 112)}<span class="name">內建 bot</span><span class="sub">沒選對手時由它補位</span>`
-      : `${chair}<span class="sub">${owner && room.waiting.length ? '點下面的 bot 入座' : '空位'}</span>`);
-    $(el).disabled = !owner || !!live || !b;
+      : `${chair}<span class="sub">${room.waiting.length ? '點下面的 bot 入座' : '空位'}</span>`);
+    $(el).disabled = !!live || !b;
     $(el).style.opacity = 1;
-    $(el).title = b && owner && !live ? '點一下離座' : '';
+    $(el).title = b && !live ? '點一下離座' : '';
   };
   $('table').classList.toggle('mixed', mixed);
   if (!mixed) { seat(0, 'left'); seat(1, 'right'); }
   else for (const n of [0, 1]) put('ring' + n, picks.slice(n * 4, n * 4 + 4).map((b, i) => b
-    ? `<button class="seat" data-i="${n * 4 + i}" ${owner && !live ? 'title="點一下離座"' : 'disabled style="opacity:1"'}>${face(b, 72)}<span class="name">${esc(b)}</span></button>`
+    ? `<button class="seat" data-i="${n * 4 + i}" ${!live ? 'title="點一下離座"' : 'disabled style="opacity:1"'}>${face(b, 72)}<span class="name">${esc(b)}</span></button>`
     : `<span class="seat empty">${face(null, 72)}<span class="name">內建 bot</span></span>`).join(''));
   put('ways', [[false, '對打', '兩個 bot 各坐 4 席，平均名次小的贏', DUEL_SEATS], [true, '混戰', '每個 bot 坐 1 席，最多 8 個', MIXED_SEATS]].map(([v, t, d, c]) =>
-    `<button class="mode" data-v="${v}" aria-pressed="${s.mixed === v}" ${owner ? '' : 'disabled'}>${seatsPic(c)}<span><b>${t}</b><span class="small muted">${d}</span></span></button>`).join(''));
+    `<button class="mode" data-v="${v}" aria-pressed="${s.mixed === v}">${seatsPic(c)}<span><b>${t}</b><span class="small muted">${d}</span></span></button>`).join(''));
   put('ontable', tribeRow(s.tribes, 46));
-  const left = room.series ? room.series.remaining : 0;
-  put('say', live ? `${live.turn ? `第 <b>${live.turn}</b> 回合` : '選英雄中'}${left ? `<br><span class="small">之後還有 ${left} 場</span>` : ''}`
-    : left ? `還有 ${left} 場，等 ${room.series.bots.filter(b => !room.waiting.includes(b)).map(esc).join('、')} 回來`
-    : !room.waiting.length ? '等 bot 進來' : owner ? '' : '等房主開打');
-  put('games', [1, 5, 10, 20].map(n => press(n + ' 場', n === games, n, '')).join(''));
+  const run = room.series, left = run ? run.remaining : 0, away = run ? run.bots.filter(b => !room.waiting.includes(b)) : [];
+  put('say', live && run && run.total > 1 ? `打完 <b>${run.finished}</b> / ${run.total} 場<br><span class="small">${run.running} 場同時在打</span>`
+    : live ? (live.turn ? `第 <b>${live.turn}</b> 回合` : '選英雄中')
+    : left ? `打完 ${run.finished} / ${run.total} 場，${away.length ? `等 ${away.map(esc).join('、')} 回來` : '馬上接著打'}`
+    : !room.waiting.length ? '等 bot 進來' : '');
+  put('presets', [1, 10, 100, 1000].map(n => press(n + ' 場', n === games, n, '')).join(''));
   $('games').hidden = !!live || !!left;
-  $('start').textContent = left ? '打完這場就停' : live ? '對戰中' : '開打';
+  $('start').textContent = left ? '打完現在的就停' : live ? '對戰中' : '開打';
   $('start').hidden = !!live && !left;
-  $('start').disabled = !left && !picks.some(Boolean);
+  $('start').disabled = !left && (!picks.some(Boolean) || !games);
 
-  put('bench', room.waiting.length ? room.waiting.map(b => `<button data-bot="${esc(b)}" aria-pressed="${picks.includes(b)}" ${owner && !live ? '' : 'disabled'}>${face(b, 64)}<span>${esc(b)}</span></button>`).join('')
+  put('bench', room.waiting.length ? room.waiting.map(b => `<button data-bot="${esc(b)}" aria-pressed="${picks.includes(b)}" ${live ? 'disabled' : ''}>${face(b, 64)}<span>${esc(b)}</span></button>`).join('')
     : `<span class="empty muted">${live ? '其他 bot 進來後會在這裡等。' : '還沒有 bot 在等。'}</span>`);
 
   if (!saving) {
-    $('settings').disabled = !owner;
-    $('anytribe').hidden = !owner || !s.tribes.length;
+    $('anytribe').hidden = !s.tribes.length;
     put('tiles', Object.entries(TRIBE).map(([k, [zh, id]]) => press(`${artImg(id)}<span>${zh}</span>`, s.tribes.includes(k), k, 'tile')).join(''));
-    $('tribecount').textContent = s.tribes.length ? `只有這 ${s.tribes.length} 個` : owner ? '都沒選就每場隨機五個。點圖片，選了哪些就只有哪些' : '每場隨機五個';
+    $('tribecount').textContent = s.tribes.length ? `只有這 ${s.tribes.length} 個` : '都沒選就每場隨機五個。點圖片，選了哪些就只有哪些';
     put('o-hero', [2, 3, 4].map(n => press(`<span class="fan">${HERO_ART.slice(0, n).map(a => `<i>${artImg(a)}</i>`).join('')}</span>${n} 個`, s.heroChoices === n, n)).join(''));
-    put('o-time', [[15, .15], [30, .3], [60, .5], [120, .75], [300, 1]].map(([n, p]) => press(glass(p) + (n < 60 ? n + ' 秒' : n / 60 + ' 分'), s.turnSeconds === n, n, 'pick', s.mixed ? '' : `一個 bot 坐 4 席，共用 ${n * 4} 秒`)).join(''));
+    put('o-time', [[15, .15], [30, .3], [60, .5], [120, .75], [300, 1]].map(([n, p]) => press(glass(p) + (n < 60 ? n + ' 秒' : n / 60 + ' 分'), s.turnSeconds === n, n, 'pick', s.mixed ? '' : `一個 bot 坐 4 席，共用 ${n * 4} 秒；同時打幾場就乘以幾`)).join(''));
     $('auto').checked = s.autoStart;
   }
 }
@@ -215,6 +218,7 @@ async function drawHistory() {
     if (s[0]?.seats === 1) { for (const x of s) solo.set(x.bot, [...(solo.get(x.bot) || []), x.avg]); continue; }
     if (s.length < 2) continue; const k = s.map(x => x.bot).sort().join(' '), p = pair.get(k) || pair.set(k, {}).get(k);
     for (const x of s) p[x.bot] ??= 0; if (s[0].avg < s[1].avg) p[s[0].bot]++; }
+  $('latest').textContent = list.length >= 100 ? '只列最近 100 場，比分也只算這些' : '';
   put('score', [...pair.values()].slice(0, 3).map(p => { const [a, b] = Object.keys(p).sort((x, y) => p[y] - p[x]); return `<div class="score">${who(a, 44)}<b>${p[a]} : ${p[b]}</b>${who(b, 44)}</div>`; }).join('')
     + (solo.size ? `<div class="score solo"><span class="muted">混戰平均名次</span>${[...solo].map(([b, l]) => [b, average(l), l.length]).sort((x, y) => x[1] - y[1]).map(([b, v, n]) => `<span>${who(b, 36)} ${v.toFixed(2)} <span class="muted small">${n} 場</span></span>`).join('')}</div>` : ''));
   put('history', list.length ? list.map(g => { const s = sides(g);
@@ -237,7 +241,7 @@ async function load() {
 async function act(work) { $('err').textContent = ''; try { await work(); } catch (e) { $('err').textContent = e.message; } await load(); }
 function change(patch) {
   room.settings = {...room.settings, ...patch}; draw(); saving++;
-  act(async () => { try { await api('PUT', base + '/settings', room.settings, token); } finally { saving--; } });
+  act(async () => { try { await api('PUT', base + '/settings', room.settings); } finally { saving--; } });
 }
 const on = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) f(b.dataset.v); });
 on('ways', v => { if ((v === 'true') !== room.settings.mixed) { touched = false; change({mixed: v === 'true'}); } });
@@ -247,12 +251,13 @@ on('tiles', k => { const t = room.settings.tribes;
 $('anytribe').onclick = () => change({tribes: []});
 on('o-hero', v => change({heroChoices: +v})); on('o-time', v => change({turnSeconds: +v}));
 $('auto').onchange = () => change({autoStart: $('auto').checked});
-on('games', v => { games = +v; draw(); });
+on('presets', v => { games = +v; $('howmany').value = v; draw(); });
+$('howmany').oninput = e => { const n = +e.target.value; games = Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 0; draw(); }; // 0: nothing to start
 $('bench').onclick = e => { const b = e.target.closest('[data-bot]'); if (!b) return; const n = b.dataset.bot, i = picks.indexOf(n); touched = true;
   if (i >= 0) picks[i] = null; else picks[picks.includes(null) ? picks.indexOf(null) : picks.length - 1] = n; draw(); };
 $('left').onclick = () => { touched = true; picks[0] = null; draw(); };
 $('right').onclick = () => { touched = true; picks[1] = null; draw(); };
-$('start').onclick = () => act(() => room.series ? api('POST', base + '/stop', null, token) : api('POST', base + '/start', {bots: picks.filter(Boolean), games}, token));
+$('start').onclick = () => act(() => room.series ? api('POST', base + '/stop', {}) : api('POST', base + '/start', {bots: picks.filter(Boolean), games}));
 $('share').onclick = e => copyText(e.target, location.origin + '/room.html?name=' + name);
 $('manage').onclick = e => copyText(e.target, `${location.origin}/room.html?name=${name}#owner=${token}`);
 let sure = 0;

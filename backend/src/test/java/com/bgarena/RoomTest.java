@@ -11,13 +11,15 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.TestPropertySource;
 
 import com.bgarena.support.ArenaTest;
 import com.bgarena.support.BotClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** Rooms: bots wait until the owner has picked who plays, and the room's settings reach the engine. */
+/** Rooms: bots wait until somebody has picked who plays, and the room's settings reach the engine. */
+@TestPropertySource(properties = "arena.room-parallel=1") // see ManyGamesTest for more
 class RoomTest extends ArenaTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -31,10 +33,10 @@ class RoomTest extends ArenaTest {
     }
 
     @Test
-    void theOwnerPicksWhoPlaysAndTheSettingsReachTheEngineAndTheRecord() throws Exception {
+    void whoPlaysIsPickedAndTheSettingsReachTheEngineAndTheRecord() throws Exception {
         String token = make("pick", settings(List.of("MURLOC", "DEMON"), false));
         try (BotClient a = enter("t13", "Pick"); BotClient b = enter("t14", "pick"); BotClient c = enter("t15", "pick")) {
-            assertThat(a.quietFor(400)).as("nobody plays before the owner says so").isTrue();
+            assertThat(a.quietFor(400)).as("nobody plays before somebody presses start").isTrue();
             assertThat(names(room("pick").get("waiting"))).containsExactly("t13", "t14", "t15");
 
             List<String> before = ENGINE.gameIds();
@@ -153,21 +155,23 @@ class RoomTest extends ArenaTest {
     }
 
     @Test
-    void onlyTheOwnerMayChangeStartOrDeleteARoom() throws Exception {
+    void anyoneMayChangeAndStartButOnlyTheOwnerMayCloseARoom() throws Exception {
         String token = make("mine", settings(List.of(), false));
         assertThat(call("POST", "/api/rooms", null, Map.of("name", "MINE")).body().get("error").asText())
                 .isEqualTo("room_taken");
         try (BotClient a = enter("t21", "mine")) {
-            assertThat(start("mine", null, 1, "t21").status()).isEqualTo(403);
-            assertThat(start("mine", "guess", 1, "t21").status()).isEqualTo(403);
-            assertThat(call("PUT", "/api/rooms/mine/settings", "guess", settings(List.of(), true)).status()).isEqualTo(403);
             assertThat(call("DELETE", "/api/rooms/mine", "guess", null).status()).isEqualTo(403);
             assertThat(call("GET", "/api/rooms/mine", "guess", null).body().get("owner").asBoolean()).isFalse();
             assertThat(call("GET", "/api/rooms/mine", token, null).body().get("owner").asBoolean()).isTrue();
 
-            assertThat(call("PUT", "/api/rooms/mine/settings", token, settings(List.of("DRAGON"), false)).status()).isEqualTo(200);
+            assertThat(call("PUT", "/api/rooms/mine/settings", null, settings(List.of("DRAGON"), false)).status()).isEqualTo(200);
             assertThat(room("mine").get("settings").get("tribes").get(0).asText()).isEqualTo("DRAGON");
-            assertThat(start("mine", token, 1, "t22").body().get("error").asText()).isEqualTo("bot_not_here");
+            assertThat(start("mine", null, 1, "t22").body().get("error").asText()).isEqualTo("bot_not_here");
+
+            for (int games : List.of(0, 10_001)) {
+                assertThat(start("mine", null, games, "t21").body().get("error").asText()).isEqualTo("bad_start");
+            }
+            assertThat(start("nowhere", null, 1, "t21").status()).isEqualTo(404);
 
             assertThat(call("DELETE", "/api/rooms/mine", token, null).status()).isEqualTo(200);
             assertThat(a.next("error").get("reason").asText()).isEqualTo("the room was closed");

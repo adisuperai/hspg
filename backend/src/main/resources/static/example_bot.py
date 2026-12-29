@@ -84,7 +84,7 @@ async def connection(args):
     ready = {"type": "ready", "room": args.room} if args.room else {"type": "ready", "mode": args.mode}
     async with websockets.connect(args.url, max_size=8 * 1024 * 1024) as ws:
         await ws.send(json.dumps({"type": "hello", "key": args.key}))
-        last_turn = {}  # per seat: in a ranked game this bot plays four of them
+        last_turn = {}  # per game and seat: a room may play many games at once, with four seats in each
         async for raw in ws:
             m = json.loads(raw)
             t = m["type"]
@@ -93,16 +93,16 @@ async def connection(args):
                 if not m["resumed"]:
                     await ws.send(json.dumps(ready))
             elif t == "queued" and m.get("room"):
-                print(f'in room {m["room"]} with {m["waiting"] - 1} other bots; the owner starts the game on the website', flush=True)
+                print(f'in room {m["room"]} with {m["waiting"] - 1} other bots; start the game on the website', flush=True)
             elif t == "queued":
                 print(f'waiting for a table ({m["waiting"]}/{m["needed"]} bots); leave this running', flush=True)
             elif t == "game_start":
                 print(f'game {m["game"]} started: seat {m["seat"]}, seed {m["seed"]}, seats {m["seats"]}')
-                last_turn = {}
             elif t == "state":
-                if (m["turn"], m["phase"]) != last_turn.get(m["seat"]) or args.verbose:
-                    print(describe(m))
-                    last_turn[m["seat"]] = (m["turn"], m["phase"])
+                place = (m["game"], m["seat"])
+                if (m["turn"], m["phase"]) != last_turn.get(place) or args.verbose:
+                    print(m["game"], describe(m))
+                    last_turn[place] = (m["turn"], m["phase"])
                 if args.think:
                     await asyncio.sleep(args.think)
                 action = choose(m, rng)
@@ -125,6 +125,7 @@ async def connection(args):
                     print(f'game_over: {m["result"]}, placements {m["placements"]}, average {m["average"]}')
                 else:
                     print(f'{t}: placement {m.get("placement")} {m.get("reason", "")}')
+                last_turn = {p: t for p, t in last_turn.items() if p[0] != m["game"]}
                 args.played += 1
                 if args.games and args.played >= args.games:
                     return True

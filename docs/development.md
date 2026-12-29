@@ -63,6 +63,7 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 | `ARENA_RANKED_MIN_BOTS` | 2 | 排名模式要幾個不同的 bot 才開桌 |
 | `ARENA_LOBBY_WAIT_MS` | 2000 | 人數夠了之後再等多久 |
 | `ARENA_RANKED_MAX_WAIT_SECONDS` | 0 | 混戰等這麼久還沒有第二個 bot，就和內建 bot 開桌。0 是一直等 |
+| `ARENA_ROOM_PARALLEL` | 8 | 房間打很多場時，同時開幾桌 |
 | `ARENA_PING_SECONDS` | 20 | 心跳間隔 |
 | `ARENA_ENGINE_URL` | `http://127.0.0.1:8090` | 引擎的內部位址。用逗號列出多個，對局會輪流分給它們 |
 | `ARENA_PORT` | 8080 | Docker 對外的埠（只有 compose 用） |
@@ -79,10 +80,13 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 
 ## 房間
 
-房間讓 bot 只等待、不自動配對，由房主決定誰上場和規則。玩家怎麼用寫在 [README](../README.md)。
+房間讓 bot 只等待、不自動配對，在房間頁決定誰上場和規則。玩家怎麼用寫在 [README](../README.md)。
 
-- `rooms` 表存房號、設定（JSON）和房主權杖的雜湊。誰在房裡等只放在記憶體：後端重啟後 bot 會自己重連並再送一次 `ready`，所以不用存。連打剩幾場也在記憶體，重啟後要重新按開打。
-- 開房不用登入。`POST /api/rooms` 回傳一把權杖，瀏覽器存在 localStorage，之後的修改都放在 `X-Room-Token` 標頭。房主連結把權杖放在網址 `#` 後面，瀏覽器不會把那一段送到伺服器。
+- `rooms` 表存房號、設定（JSON）和房主權杖的雜湊。誰在房裡等只放在記憶體：後端重啟後 bot 會自己重連並再送一次 `ready`，所以不用存。還剩幾場也在記憶體，重啟後要重新按開打。
+- 一次要打很多場時，同時開 `ARENA_ROOM_PARALLEL` 桌（預設 8），打完一桌就補一桌，直到打完、有人喊停，或有 bot 不在。中斷的一桌（例如引擎沒回應）不算，15 秒後重打。這種對局只存種子和動作，不先算摘要，統計頁打開時才補算。
+- 一個 bot 坐在好幾桌時，所有桌的 `state` 共用一個 `seq` 計數，伺服器從 `seq` 就知道動作是給哪一桌的（`Lobby.Desk`），所以舊的 bot 不用改協定。bot 是一則一則回答的，所以每桌的時限乘上同時的桌數。
+- 桌數開多不一定比較快：瓶頸通常是引擎的 CPU。一核的機器 8 桌已經吃滿，要更快得加 CPU 和引擎
+- 開房不用登入。`POST /api/rooms` 回傳一把權杖，瀏覽器存在 localStorage，關閉房間時放在 `X-Room-Token` 標頭。改設定、開打、喊停不用權杖，任何人都可以。房主連結把權杖放在網址 `#` 後面，瀏覽器不會把那一段送到伺服器。
 - 設定的白名單在 `RoomSettings`，`engineConfig()` 轉成模擬器自己的設定名稱。沒有列出來的規則都照模擬器的預設，例如時光旅店預設在第 6、9 回合開。`mixed` 決定坐法：對打是兩個 bot 各 4 席，混戰是最多 8 個 bot 各 1 席。
 - 重播一場需要種子、動作和設定三樣，所以設定跟著對局存在 `games.config`。
 
@@ -90,11 +94,11 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 |---|---|
 | `GET /api/lobby` | 所有房間、兩種排隊裡有誰、進行中的桌 |
 | `POST /api/rooms` | `{name, settings?}` → `{name, token}`，每分鐘最多 20 間 |
-| `GET /api/rooms/{房號}` | 設定、誰在等、正在打的那場；帶權杖時 `owner` 說明是不是房主 |
+| `GET /api/rooms/{房號}` | 設定、誰在等、開最久的那一桌、打到第幾場；帶權杖時 `owner` 說明是不是房主 |
 | `GET /api/rooms/{房號}/games` | 這個房間最近 100 場 |
-| `PUT /api/rooms/{房號}/settings` | 房主改設定，下一場生效 |
-| `POST /api/rooms/{房號}/start` | 房主開打，`{bots, games: 1 到 50}`，對打 1 到 2 個 bot，混戰 1 到 8 個 |
-| `POST /api/rooms/{房號}/stop` | 房主取消連打剩下的場次，正在打的那場會打完 |
+| `PUT /api/rooms/{房號}/settings` | 改設定，下一場生效 |
+| `POST /api/rooms/{房號}/start` | 開打，`{bots, games: 1 到 10000}`，對打 1 到 2 個 bot，混戰 1 到 8 個 |
+| `POST /api/rooms/{房號}/stop` | 取消還沒開始的場次，正在打的會打完 |
 | `DELETE /api/rooms/{房號}` | 房主關房 |
 
 ## 頁面外觀
@@ -164,7 +168,7 @@ cd backend && ./mvnw -DskipTests package && java -jar target/arena-backend-0.1.0
 
 | 層 | 怎麼跑 | 測什麼 |
 |---|---|---|
-| 後端（35 個） | `cd backend && ./mvnw verify` | 啟動整個後端，從外面用 WebSocket 和 HTTP 打它：連線協定、過期和不合法的動作、斷線重連、回合限制、房間、註冊登入、金鑰更換、對局記錄。引擎用一個假的 HTTP 服務代替，所以每場只有三回合、結果固定 |
+| 後端（48 個） | `cd backend && ./mvnw verify` | 啟動整個後端，從外面用 WebSocket 和 HTTP 打它：連線協定、過期和不合法的動作、斷線重連、回合限制、房間、同時打很多場、註冊登入、金鑰更換、對局記錄。引擎用一個假的 HTTP 服務代替，所以每場只有三回合、結果固定 |
 | 引擎（11 個） | 見下方指令 | 規則服務的 HTTP 介面 |
 | 壓測 | `python bots/loadtest.py --bots 100` | 同時很多桌時的回應時間（見設計文件第 5 節） |
 

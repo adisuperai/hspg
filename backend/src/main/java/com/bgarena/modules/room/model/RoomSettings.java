@@ -8,14 +8,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * What a room's owner can change about its games. What is not here, such as the Timewarped Tavern,
+ * What can be changed about a room's games. What is not here, such as the Timewarped Tavern,
  * stays as the simulator plays it by default.
  *
  * @param tribes      the minion types in the game, exactly these, from one to all; empty: five are drawn
  * @param heroChoices how many heroes each seat may pick from
  * @param turnSeconds time per seat and turn
  * @param mixed       one seat per bot, up to eight bots; otherwise two bots with four seats each
- * @param autoStart   play the first two bots that wait together, once, without the owner
+ * @param autoStart   play the first two bots that wait together, once, without anyone pressing start
  */
 public record RoomSettings(List<String> tribes, int heroChoices, int turnSeconds, Boolean mixed, boolean autoStart) {
     public static final List<String> TRIBES = List.of("BEAST", "DEMON", "DRAGON", "ELEMENTAL", "MECHANICAL", "MURLOC",
